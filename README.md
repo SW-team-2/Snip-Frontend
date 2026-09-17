@@ -1,10 +1,12 @@
-# URL Analytics Dashboard
+# Snip Frontend Repository
 
-단축 URL을 통해 발생하는 방문 데이터를 확인하고 분석할 수 있는 **URL 트래킹 서비스 Snip ** 의 Frontend입니다.
+단축 URL을 통해 발생하는 방문 데이터를 확인하고 분석할 수 있는 **URL 트래킹 서비스 Snip** 의 Frontend repository입니다.
 
 사용자가 생성한 단축 URL의 클릭 데이터를 기반으로 유입경로, 방문 추이, 디바이스 등의 통계 정보를 시각화하여 제공합니다.
 
----
+
+
+
 
 ## ✨ 주요 기능
 
