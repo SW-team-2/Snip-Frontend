@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "URL Analytics Dashboard",
+  title: "Snip URL Shortener & Analytics",
   description: "단축 URL 방문 데이터를 확인하고 분석하는 대시보드",
   icons: {
     icon: "/logo.png",
