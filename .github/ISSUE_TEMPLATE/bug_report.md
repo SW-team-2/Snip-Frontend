@@ -1,7 +1,7 @@
 ---
 name: Bug report
 about: 버그 또는 오동작 제보
-title: 'Bug: '
+title: 'Fix: '
 labels: bug
 assignees: ''
 type: Bug
