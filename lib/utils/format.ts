@@ -6,6 +6,16 @@ export function formatPercentage(value: number): string {
   return `${value.toFixed(1)}%`;
 }
 
+// 지난 주 대비 증감률: 18.34 → "+18.34%", -7.69 → "-7.69%"
+export function formatChangeRate(value: number): string {
+  return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
+}
+
+// 차트 축 눈금용: 1200 → "1.2K"
+export function formatCompact(value: number): string {
+  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+}
+
 export function formatDate(value: string): string {
   return new Intl.DateTimeFormat("ko-KR", {
     month: "short",
