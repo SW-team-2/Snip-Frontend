@@ -592,7 +592,7 @@ function Dashboard() {
                   }}
                   labelStyle={{ color: "white" }}
                   itemStyle={{ color: "white" }}
-                  formatter={(value: any) => value.toLocaleString()}
+                  formatter={(value) => (typeof value === "number" ? value.toLocaleString() : value)}
                 />
               </PieChart>
             </ResponsiveContainer>
@@ -652,7 +652,7 @@ function Dashboard() {
                     }}
                     labelStyle={{ color: "white" }}
                     itemStyle={{ color: "white" }}
-                    formatter={(value: any) => value.toLocaleString()}
+                    formatter={(value) => (typeof value === "number" ? value.toLocaleString() : value)}
                   />
                 </PieChart>
               </ResponsiveContainer>
@@ -696,7 +696,7 @@ function Dashboard() {
                   }}
                   labelStyle={{ color: "white" }}
                   itemStyle={{ color: "white" }}
-                  formatter={(value: any) => [value.toLocaleString(), ""]}
+                  formatter={(value) => [typeof value === "number" ? value.toLocaleString() : value, ""]}
                 />
                 <defs>
                   <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
@@ -761,7 +761,7 @@ function Dashboard() {
                   }}
                   labelStyle={{ color: "white" }}
                   itemStyle={{ color: "white" }}
-                  formatter={(value: any) => value.toLocaleString()}
+                  formatter={(value) => (typeof value === "number" ? value.toLocaleString() : value)}
                 />
                 <Line type="monotone" dataKey="uniqueVisitors" stroke="#962dff" strokeWidth={2} dot={false} />
                 <Line type="monotone" dataKey="revisitors" stroke="#fcb5c3" strokeWidth={2} dot={false} />
