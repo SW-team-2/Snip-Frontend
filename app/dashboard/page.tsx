@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useMemo, useState } from "react";
+import { Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { ApiError } from "@/lib/api/client";
@@ -118,6 +118,20 @@ function Sparkline({ data, color }: { data: number[]; color: string }) {
           <Line type="monotone" dataKey="v" stroke={color} strokeWidth={2} dot={false} />
         </LineChart>
       </ResponsiveContainer>
+    </div>
+  );
+}
+
+// v1 응답에 없는 섹션. 레이아웃만 보여 주고 조작은 막는다
+function ComingSoon({ children }: { children: ReactNode }) {
+  return (
+    <div className="relative overflow-hidden rounded-xl">
+      <div inert className="h-full *:h-full">
+        {children}
+      </div>
+      <div className="absolute inset-0 flex items-center justify-center bg-[#f4f4f7]/75 backdrop-blur-[1px] dark:bg-black/50">
+        <p className="text-2xl font-semibold text-[#9291a5]">Coming Soon</p>
+      </div>
     </div>
   );
 }
@@ -493,131 +507,76 @@ function Dashboard() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Device Horizontal Bars */}
-        <Card
-          title="디바이스 분석"
-          subtitle="기기별 접속 통계"
-          actions={
-            <div className="rounded-[15px] bg-[#f8f8ff] px-4 py-2 text-sm font-medium text-[#1e1b39]">
-              최근 7일
+        <ComingSoon>
+          <Card
+            title="디바이스 분석"
+            subtitle="기기별 접속 통계"
+            actions={
+              <div className="rounded-[15px] bg-[#f8f8ff] px-4 py-2 text-sm font-medium text-[#1e1b39]">
+                최근 7일
+              </div>
+            }
+          >
+            <div className="mt-4 space-y-3">
+              {deviceData.map((device, index) => {
+                const maxValue = Math.max(...deviceData.map((d) => d.value));
+                const percentage = (device.value / maxValue) * 100;
+                return (
+                  <div key={device.name} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-[#615e83]">{device.name}</span>
+                      <span className={index === 0 ? "font-medium text-[#4a3aff]" : "text-[#615e83]"}>
+                        {device.value.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="relative h-4 overflow-hidden rounded bg-[#f8f8ff]">
+                      <div
+                        className={`absolute inset-y-0 left-0 rounded ${
+                          index === 0 ? "bg-gradient-to-r from-[#4a3aff] to-[#6d3aff]" : "bg-[#9291a5]"
+                        }`}
+                        style={{ width: `${percentage}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          }
-        >
-          <div className="mt-4 space-y-3">
-            {deviceData.map((device, index) => {
-              const maxValue = Math.max(...deviceData.map((d) => d.value));
-              const percentage = (device.value / maxValue) * 100;
-              return (
-                <div key={device.name} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-[#615e83]">{device.name}</span>
-                    <span className={index === 0 ? "font-medium text-[#4a3aff]" : "text-[#615e83]"}>
-                      {device.value.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="relative h-4 overflow-hidden rounded bg-[#f8f8ff]">
-                    <div
-                      className={`absolute inset-y-0 left-0 rounded ${
-                        index === 0 ? "bg-gradient-to-r from-[#4a3aff] to-[#6d3aff]" : "bg-[#9291a5]"
-                      }`}
-                      style={{ width: `${percentage}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
+          </Card>
+        </ComingSoon>
 
         {/* Geographic Distribution */}
-        <Card title="지역별 방문 통계" subtitle="국가별 접속 현황">
-          <div className="flex h-[200px] items-center justify-center">
-            <p className="text-2xl font-semibold text-[#9291a5]">Coming Soon</p>
-          </div>
-        </Card>
+        <ComingSoon>
+          <Card title="지역별 방문 통계" subtitle="국가별 접속 현황">
+            <div className="h-[200px]" />
+          </Card>
+        </ComingSoon>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Browser Usage Pie Chart */}
-        <Card
-          title="브라우저 사용 통계"
-          subtitle="브라우저별 접속 분석"
-          actions={
-            <div className="text-right">
-              <p className="text-sm text-[#9291a5]">이번 주</p>
-              <p className="text-2xl font-bold text-[#1e1b39] dark:text-white">229,293</p>
-            </div>
-          }
-        >
-          <ResponsiveContainer width="100%" height={300}>
-            <PieChart>
-              <Pie
-                data={browserData}
-                cx="50%"
-                cy="50%"
-                innerRadius={0}
-                outerRadius={120}
-                dataKey="value"
-                paddingAngle={2}
-              >
-                {browserData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.color} />
-                ))}
-              </Pie>
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "#1e1b39",
-                  border: "none",
-                  borderRadius: "12px",
-                  color: "white",
-                  padding: "12px 16px",
-                  fontSize: "14px",
-                  fontWeight: "600",
-                }}
-                labelStyle={{ color: "white" }}
-                itemStyle={{ color: "white" }}
-                formatter={(value: any) => value.toLocaleString()}
-              />
-            </PieChart>
-          </ResponsiveContainer>
-        </Card>
-
-        {/* Device OS Gauge Chart */}
-        <Card
-          title="12,563"
-          subtitle="운영체제별 방문 통계"
-          actions={
-            <div className="flex items-center gap-2 text-sm">
-              <span className="font-bold text-[#1e1b39] dark:text-white">1.3%</span>
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#04ce00] text-white text-xs">
-                ↗
-              </span>
-              <span className="text-xs uppercase tracking-wider text-[#615e83]">지난주 대비</span>
-            </div>
-          }
-        >
-          <div className="flex items-center justify-center gap-4 text-sm">
-            {osData.map((os) => (
-              <div key={os.name} className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full" style={{ backgroundColor: os.color }}></span>
-                <span className="text-[#615e83]">{os.name}</span>
+        <ComingSoon>
+          <Card
+            title="브라우저 사용 통계"
+            subtitle="브라우저별 접속 분석"
+            actions={
+              <div className="text-right">
+                <p className="text-sm text-[#9291a5]">이번 주</p>
+                <p className="text-2xl font-bold text-[#1e1b39] dark:text-white">229,293</p>
               </div>
-            ))}
-          </div>
-          <div className="relative -mx-5 -mb-5">
-            <ResponsiveContainer width="100%" height={220}>
+            }
+          >
+            <ResponsiveContainer width="100%" height={300}>
               <PieChart>
                 <Pie
-                  data={osData}
+                  data={browserData}
                   cx="50%"
-                  cy="100%"
-                  startAngle={180}
-                  endAngle={0}
-                  innerRadius={90}
-                  outerRadius={165}
+                  cy="50%"
+                  innerRadius={0}
+                  outerRadius={120}
                   dataKey="value"
                   paddingAngle={2}
                 >
-                  {osData.map((entry, index) => (
+                  {browserData.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
@@ -637,114 +596,179 @@ function Dashboard() {
                 />
               </PieChart>
             </ResponsiveContainer>
-          </div>
-        </Card>
+          </Card>
+        </ComingSoon>
+
+        {/* Device OS Gauge Chart */}
+        <ComingSoon>
+          <Card
+            title="12,563"
+            subtitle="운영체제별 방문 통계"
+            actions={
+              <div className="flex items-center gap-2 text-sm">
+                <span className="font-bold text-[#1e1b39] dark:text-white">1.3%</span>
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#04ce00] text-white text-xs">
+                  ↗
+                </span>
+                <span className="text-xs uppercase tracking-wider text-[#615e83]">지난주 대비</span>
+              </div>
+            }
+          >
+            <div className="flex items-center justify-center gap-4 text-sm">
+              {osData.map((os) => (
+                <div key={os.name} className="flex items-center gap-2">
+                  <span className="h-3 w-3 rounded-full" style={{ backgroundColor: os.color }}></span>
+                  <span className="text-[#615e83]">{os.name}</span>
+                </div>
+              ))}
+            </div>
+            <div className="relative -mx-5 -mb-5">
+              <ResponsiveContainer width="100%" height={220}>
+                <PieChart>
+                  <Pie
+                    data={osData}
+                    cx="50%"
+                    cy="100%"
+                    startAngle={180}
+                    endAngle={0}
+                    innerRadius={90}
+                    outerRadius={165}
+                    dataKey="value"
+                    paddingAngle={2}
+                  >
+                    {osData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "#1e1b39",
+                      border: "none",
+                      borderRadius: "12px",
+                      color: "white",
+                      padding: "12px 16px",
+                      fontSize: "14px",
+                      fontWeight: "600",
+                    }}
+                    labelStyle={{ color: "white" }}
+                    itemStyle={{ color: "white" }}
+                    formatter={(value: any) => value.toLocaleString()}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+        </ComingSoon>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Active Visitors Area Chart */}
-        <Card
-          title="활성 방문자"
-          subtitle="실시간 방문 현황(최근 5분)"
-          actions={
-            <div className="text-right">
-              <p className="text-3xl font-bold text-[#1e1b39] dark:text-white">635</p>
-              <p className="text-sm font-medium text-[#04ce00]">↗ 12.75%</p>
-            </div>
-          }
-        >
-          <ResponsiveContainer width="100%" height={240}>
-            <AreaChart data={activeVisitorsData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e5e5ef" />
-              <XAxis
-                dataKey="time"
-                tick={{ fill: "#615e83", fontSize: 14 }}
-                tickLine={false}
-                axisLine={false}
-              />
-              <YAxis hide />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "#1e1b39",
-                  border: "none",
-                  borderRadius: "12px",
-                  color: "white",
-                  padding: "12px 16px",
-                  fontSize: "14px",
-                  fontWeight: "600",
-                }}
-                labelStyle={{ color: "white" }}
-                itemStyle={{ color: "white" }}
-                formatter={(value: any) => [value.toLocaleString(), ""]}
-              />
-              <defs>
-                <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#4a3aff" stopOpacity={0.3} />
-                  <stop offset="100%" stopColor="#4a3aff" stopOpacity={0.05} />
-                </linearGradient>
-              </defs>
-              <Area
-                type="monotone"
-                dataKey="value"
-                stroke="#4a3aff"
-                strokeWidth={3}
-                fill="url(#areaGradient)"
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </Card>
+        <ComingSoon>
+          <Card
+            title="활성 방문자"
+            subtitle="실시간 방문 현황(최근 5분)"
+            actions={
+              <div className="text-right">
+                <p className="text-3xl font-bold text-[#1e1b39] dark:text-white">635</p>
+                <p className="text-sm font-medium text-[#04ce00]">↗ 12.75%</p>
+              </div>
+            }
+          >
+            <ResponsiveContainer width="100%" height={240}>
+              <AreaChart data={activeVisitorsData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e5ef" />
+                <XAxis
+                  dataKey="time"
+                  tick={{ fill: "#615e83", fontSize: 14 }}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis hide />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "#1e1b39",
+                    border: "none",
+                    borderRadius: "12px",
+                    color: "white",
+                    padding: "12px 16px",
+                    fontSize: "14px",
+                    fontWeight: "600",
+                  }}
+                  labelStyle={{ color: "white" }}
+                  itemStyle={{ color: "white" }}
+                  formatter={(value: any) => [value.toLocaleString(), ""]}
+                />
+                <defs>
+                  <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#4a3aff" stopOpacity={0.3} />
+                    <stop offset="100%" stopColor="#4a3aff" stopOpacity={0.05} />
+                  </linearGradient>
+                </defs>
+                <Area
+                  type="monotone"
+                  dataKey="value"
+                  stroke="#4a3aff"
+                  strokeWidth={3}
+                  fill="url(#areaGradient)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </Card>
+        </ComingSoon>
 
         {/* Revisit Line Comparison */}
-        <Card
-          title="재방문 분석"
-          subtitle="최근 30일 방문자 총 845명"
-          actions={
-            <div className="flex items-center gap-4 text-sm">
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#962dff]"></span>
-                <span className="text-[#615e83]">순 방문자</span>
+        <ComingSoon>
+          <Card
+            title="재방문 분석"
+            subtitle="최근 30일 방문자 총 845명"
+            actions={
+              <div className="flex items-center gap-4 text-sm">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#962dff]"></span>
+                  <span className="text-[#615e83]">순 방문자</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#fcb5c3]"></span>
+                  <span className="text-[#615e83]">재방문자</span>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#fcb5c3]"></span>
-                <span className="text-[#615e83]">재방문자</span>
-              </div>
-            </div>
-          }
-        >
-          <ResponsiveContainer width="100%" height={240}>
-            <LineChart data={revisitData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e5e5ef" />
-              <XAxis
-                dataKey="week"
-                tick={{ fill: "#615e83", fontSize: 14 }}
-                tickLine={false}
-                axisLine={false}
-              />
-              <YAxis
-                tick={{ fill: "#615e83", fontSize: 14 }}
-                tickLine={false}
-                axisLine={false}
-                tickFormatter={(value) => `${value / 1000}k`}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "#1e1b39",
-                  border: "none",
-                  borderRadius: "12px",
-                  color: "white",
-                  padding: "12px 16px",
-                  fontSize: "14px",
-                  fontWeight: "600",
-                }}
-                labelStyle={{ color: "white" }}
-                itemStyle={{ color: "white" }}
-                formatter={(value: any) => value.toLocaleString()}
-              />
-              <Line type="monotone" dataKey="uniqueVisitors" stroke="#962dff" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="revisitors" stroke="#fcb5c3" strokeWidth={2} dot={false} />
-            </LineChart>
-          </ResponsiveContainer>
-        </Card>
+            }
+          >
+            <ResponsiveContainer width="100%" height={240}>
+              <LineChart data={revisitData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e5ef" />
+                <XAxis
+                  dataKey="week"
+                  tick={{ fill: "#615e83", fontSize: 14 }}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  tick={{ fill: "#615e83", fontSize: 14 }}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(value) => `${value / 1000}k`}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "#1e1b39",
+                    border: "none",
+                    borderRadius: "12px",
+                    color: "white",
+                    padding: "12px 16px",
+                    fontSize: "14px",
+                    fontWeight: "600",
+                  }}
+                  labelStyle={{ color: "white" }}
+                  itemStyle={{ color: "white" }}
+                  formatter={(value: any) => value.toLocaleString()}
+                />
+                <Line type="monotone" dataKey="uniqueVisitors" stroke="#962dff" strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="revisitors" stroke="#fcb5c3" strokeWidth={2} dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </Card>
+        </ComingSoon>
       </div>
     </div>
   );
