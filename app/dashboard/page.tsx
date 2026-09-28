@@ -1,7 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useCallback, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/Card";
+import { ApiError } from "@/lib/api/client";
+import { getLinkAnalytics, getLinks } from "@/lib/api/links";
+import { useApiQuery } from "@/lib/api/useApiQuery";
+import { useUserId } from "@/lib/api/user";
+import { formatChangeRate, formatCompact, formatNumber } from "@/lib/utils/format";
+import type { Link, ReferrerSeriesPoint, VisitTimeGranularity } from "@/types/api";
 import {
   BarChart,
   Bar,
@@ -19,74 +26,36 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-// 시간대 분석 - 시간별 데이터
-const hourlyTimeData = [
-  { time: "00:00", value: 120 },
-  { time: "01:00", value: 80 },
-  { time: "02:00", value: 50 },
-  { time: "03:00", value: 40 },
-  { time: "04:00", value: 60 },
-  { time: "05:00", value: 100 },
-  { time: "06:00", value: 250 },
-  { time: "07:00", value: 450 },
-  { time: "08:00", value: 680 },
-  { time: "09:00", value: 820 },
-  { time: "10:00", value: 950 },
-  { time: "11:00", value: 1100 },
-  { time: "12:00", value: 1300 },
-  { time: "13:00", value: 1200 },
-  { time: "14:00", value: 1050 },
-  { time: "15:00", value: 980 },
-  { time: "16:00", value: 850 },
-  { time: "17:00", value: 750 },
-  { time: "18:00", value: 650 },
-  { time: "19:00", value: 550 },
-  { time: "20:00", value: 480 },
-  { time: "21:00", value: 420 },
-  { time: "22:00", value: 320 },
-  { time: "23:00", value: 180 },
+const REFERRER_COLORS = [
+  "#93aafd",
+  "#e0c6fd",
+  "#4a3aff",
+  "#962dff",
+  "#2d5bff",
+  "#c893fd",
+  "#fcb5c3",
+  "#bdc9f5",
 ];
+const OTHERS_COLOR = "#9291a5";
 
-// 시간대 분석 - 일별 데이터
-const dailyTimeData = [
-  { day: "월", value: 1300 },
-  { day: "화", value: 1800 },
-  { day: "수", value: 2700 },
-  { day: "목", value: 1600 },
-  { day: "금", value: 2200 },
-  { day: "토", value: 1700 },
-  { day: "일", value: 1400 },
-];
+const referrerColor = (name: string, index: number) =>
+  name === "Others" ? OTHERS_COLOR : REFERRER_COLORS[index % REFERRER_COLORS.length];
 
-// 유입 경로 - 일별 데이터
-const dailyReferrerData = [
-  { time: "09:00", Instagram: 50000, Google: 80000, Naver: 120000, TikTok: 40000 },
-  { time: "12:00", Instagram: 65000, Google: 75000, Naver: 110000, TikTok: 45000 },
-  { time: "15:00", Instagram: 48000, Google: 90000, Naver: 95000, TikTok: 38000 },
-  { time: "18:00", Instagram: 72000, Google: 68000, Naver: 105000, TikTok: 52000 },
-  { time: "21:00", Instagram: 85000, Google: 95000, Naver: 130000, TikTok: 60000 },
-];
+// Recharts 는 계열별 값을 행의 키로 읽는다
+const toReferrerChartRows = (series: ReferrerSeriesPoint[]) =>
+  series.map(({ date, day, items }) => ({
+    date,
+    day,
+    ...Object.fromEntries(items.map((item) => [item.name, item.value])),
+  }));
 
-// 유입 경로 - 주별 데이터
-const weeklyReferrerData = [
-  { day: "월", Instagram: 200000, Google: 300000, Naver: 1100000, TikTok: 100000 },
-  { day: "화", Instagram: 300000, Google: 250000, Naver: 80000, TikTok: 120000 },
-  { day: "수", Instagram: 80000, Google: 130000, Naver: 290000, TikTok: 70000 },
-  { day: "목", Instagram: 70000, Google: 60000, Naver: 85000, TikTok: 125000 },
-  { day: "금", Instagram: 20000, Google: 20000, Naver: 50000, TikTok: 30000 },
-  { day: "토", Instagram: 380000, Google: 140000, Naver: 500000, TikTok: 200000 },
-  { day: "일", Instagram: 650000, Google: 200000, Naver: 150000, TikTok: 100000 },
-];
-
-// 유입 경로 - 월별 데이터
-const monthlyReferrerData = [
-  { month: "1월", Instagram: 850000, Google: 1200000, Naver: 1600000, TikTok: 650000 },
-  { month: "2월", Instagram: 920000, Google: 1150000, Naver: 1450000, TikTok: 720000 },
-  { month: "3월", Instagram: 1100000, Google: 1350000, Naver: 1800000, TikTok: 850000 },
-  { month: "4월", Instagram: 980000, Google: 1280000, Naver: 1650000, TikTok: 780000 },
-  { month: "5월", Instagram: 1050000, Google: 1400000, Naver: 1750000, TikTok: 820000 },
-  { month: "6월", Instagram: 1180000, Google: 1500000, Naver: 1900000, TikTok: 950000 },
-];
+const errorMessage = (error: unknown) => {
+  if (error instanceof ApiError) {
+    if (error.code === "USER_REQUIRED") return "사용자 정보가 없습니다. 다시 시작해 주세요.";
+    if (error.code === "LINK_NOT_FOUND") return "링크를 찾을 수 없습니다.";
+  }
+  return "데이터를 불러오지 못했습니다.";
+};
 
 const deviceData = [
   { name: "Mobile", value: 121799 },
@@ -129,43 +98,116 @@ const revisitData = [
   { week: "Week 4", uniqueVisitors: 7800, revisitors: 4900 },
 ];
 
-export default function DashboardPage() {
-  const [monthFilter, setMonthFilter] = useState<"hour" | "day">("day");
-  const [referrerFilter, setReferrerFilter] = useState<"daily" | "weekly" | "monthly">("weekly");
-  const [deviceFilter, setDeviceFilter] = useState<"monthly" | "daily">("daily");
-  const [selectedLink, setSelectedLink] = useState<string>("www.naver.com");
-  const [selectedReferrers, setSelectedReferrers] = useState<Set<string>>(
-    new Set(["Instagram", "Google", "Naver", "TikTok"])
-  );
+const STAT_CARD_CLASS = "overflow-hidden rounded-xl bg-white p-6 shadow-sm dark:bg-white/5";
 
-  const links = [
-    "www.naver.com",
-    "www.google.com",
-    "www.youtube.com",
-    "www.instagram.com",
-    "www.twitter.com",
-  ];
+// 지난 주 데이터가 없는 첫째 주에는 0 으로 온다
+function ChangeRate({ value }: { value: number }) {
+  const color = value > 0 ? "text-[#04ce00]" : value < 0 ? "text-[#ff718b]" : "text-[#9291a5]";
+  return (
+    <p className={`mt-1 text-sm font-medium ${color}`}>
+      {formatChangeRate(value)}
+    </p>
+  );
+}
+
+function Sparkline({ data, color }: { data: number[]; color: string }) {
+  return (
+    <div className="h-16 w-24">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data.map((v) => ({ v }))}>
+          <Line type="monotone" dataKey="v" stroke={color} strokeWidth={2} dot={false} />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export default function DashboardPage() {
+  // useSearchParams 는 Suspense 경계 안에서만 쓸 수 있다
+  return (
+    <Suspense>
+      <Dashboard />
+    </Suspense>
+  );
+}
+
+function Dashboard() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const userId = useUserId();
+  const [granularity, setGranularity] = useState<VisitTimeGranularity>("day");
+  const [hiddenReferrers, setHiddenReferrers] = useState<Set<string>>(new Set());
+
+  const linksFetcher = useCallback(
+    (signal: AbortSignal) =>
+      getLinks({ pageSize: 100, sort: "createdAtDesc" }, { userId: userId!, signal }),
+    [userId],
+  );
+  const linksQuery = useApiQuery(userId === null ? null : linksFetcher);
+
+  const linkIdParam = Number(searchParams.get("linkId"));
+  const selectedLinkId = Number.isInteger(linkIdParam) && linkIdParam > 0
+    ? linkIdParam
+    : linksQuery.data?.items[0]?.id ?? null;
+
+  const analyticsFetcher = useCallback(
+    (signal: AbortSignal) =>
+      getLinkAnalytics(
+        selectedLinkId!,
+        { visitTimeGranularity: granularity },
+        { userId: userId!, signal },
+      ),
+    [selectedLinkId, granularity, userId],
+  );
+  const analyticsQuery = useApiQuery(
+    userId === null || selectedLinkId === null ? null : analyticsFetcher,
+  );
+  const analytics = analyticsQuery.data;
+
+  // URL 로 직접 연 링크가 목록 첫 페이지에 없을 수도 있다
+  const linkOptions = useMemo(() => {
+    const items: Link[] = linksQuery.data?.items ?? [];
+    const current = analytics?.link;
+    return current && !items.some((l) => l.id === current.id) ? [current, ...items] : items;
+  }, [linksQuery.data, analytics]);
+
+  const referrerCategories = useMemo(
+    () =>
+      (analytics?.referrers.categories ?? []).map((category, index) => ({
+        ...category,
+        color: referrerColor(category.name, index),
+      })),
+    [analytics],
+  );
+  const referrerRows = useMemo(
+    () => toReferrerChartRows(analytics?.referrers.series ?? []),
+    [analytics],
+  );
+  const isReferrerSelected = (name: string) => !hiddenReferrers.has(name);
+  const selectedReferrerCount = referrerCategories.filter((c) => isReferrerSelected(c.name)).length;
+  const allReferrersSelected = selectedReferrerCount === referrerCategories.length;
 
   const toggleReferrer = (referrer: string) => {
-    const newSelected = new Set(selectedReferrers);
-    if (newSelected.has(referrer)) {
-      newSelected.delete(referrer);
+    const next = new Set(hiddenReferrers);
+    if (next.has(referrer)) {
+      next.delete(referrer);
     } else {
-      newSelected.add(referrer);
+      next.add(referrer);
     }
-    setSelectedReferrers(newSelected);
+    setHiddenReferrers(next);
   };
 
   const selectAllReferrers = () => {
-    setSelectedReferrers(new Set(["Instagram", "Google", "Naver", "TikTok"]));
+    setHiddenReferrers(new Set());
   };
 
-  const referrerCategories = [
-    { name: "Instagram", color: "#93aafd", percentage: "37%" },
-    { name: "Google", color: "#e0c6fd", percentage: "23%" },
-    { name: "Naver", color: "#4a3aff", percentage: "29%" },
-    { name: "TikTok", color: "#962dff", percentage: "21%" },
-  ];
+  const selectLink = (id: number) => {
+    router.replace(`/dashboard?linkId=${id}`, { scroll: false });
+  };
+
+  const error = linksQuery.error ?? analyticsQuery.error;
+  const summary = analytics?.summary;
+  const visitTimes = analytics?.visitTimes.series ?? [];
 
   return (
     <div className="flex flex-col gap-4 px-20 py-6">
@@ -174,75 +216,76 @@ export default function DashboardPage() {
           분석하려는 링크를 선택하세요.
         </h1>
         <select
-          value={selectedLink}
-          onChange={(e) => setSelectedLink(e.target.value)}
+          value={selectedLinkId ?? ""}
+          onChange={(e) => selectLink(Number(e.target.value))}
+          disabled={linkOptions.length === 0}
           className="w-72 rounded-lg border border-black/10 bg-white px-4 py-3 text-sm text-[#1e1b39] shadow-sm focus:border-[#4a3aff] focus:outline-none focus:ring-2 focus:ring-[#4a3aff]/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
           style={{ transform: 'none' }}
         >
-          {links.map((link) => (
-            <option key={link} value={link}>
-              {link}
+          {linkOptions.length === 0 && (
+            <option value="">{linksQuery.isLoading ? "불러오는 중…" : "링크가 없습니다"}</option>
+          )}
+          {linkOptions.map((link) => (
+            <option key={link.id} value={link.id}>
+              {link.shortUrl} — {link.originalUrl}
             </option>
           ))}
         </select>
+        {userId === null && (
+          <p className="mt-2 text-sm text-[#ff718b]">사용자 정보가 없습니다. 다시 시작해 주세요.</p>
+        )}
+        {error !== undefined && (
+          <p className="mt-2 text-sm text-[#ff718b]">{errorMessage(error)}</p>
+        )}
       </div>
 
+      <div
+        className={`flex flex-col gap-4 transition-opacity ${
+          analyticsQuery.isLoading ? "opacity-60" : ""
+        }`}
+      >
       {/* Stat Cards */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {/* Total Clicks */}
-        <div className="overflow-hidden rounded-xl bg-white p-6 shadow-sm dark:bg-white/5">
-          <p className="text-sm text-[#9291a5]">클릭 통계</p>
+        <div className={STAT_CARD_CLASS}>
+          <p className="text-sm text-[#9291a5]">클릭 통계 · 이번 주</p>
           <h3 className="text-lg font-bold text-[#1e1b39] dark:text-white">전체 클릭 수</h3>
           <div className="mt-4 flex items-end justify-between">
             <div>
-              <p className="text-4xl font-bold text-[#1e1b39] dark:text-white">325k</p>
-              <p className="mt-1 text-sm font-medium text-[#04ce00]">+18.34% ↗</p>
+              <p className="text-4xl font-bold text-[#1e1b39] dark:text-white">
+                {summary ? formatCompact(summary.totalClicks.value) : "–"}
+              </p>
+              {summary && <ChangeRate value={summary.totalClicks.changeRate} />}
             </div>
-            <div className="h-16 w-24">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={[{v:820},{v:932},{v:1180},{v:1042},{v:1390},{v:1510},{v:1687}]}>
-                  <Line type="monotone" dataKey="v" stroke="#04ce00" strokeWidth={2} dot={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
+            {summary && <Sparkline data={summary.totalClicks.trend} color="#04ce00" />}
           </div>
         </div>
 
         {/* Unique Visitors */}
-        <div className="overflow-hidden rounded-xl bg-white p-6 shadow-sm dark:bg-white/5">
-          <p className="text-sm text-[#9291a5]">방문자 통계</p>
+        <div className={STAT_CARD_CLASS}>
+          <p className="text-sm text-[#9291a5]">방문자 통계 · 이번 주</p>
           <h3 className="text-lg font-bold text-[#1e1b39] dark:text-white">순 방문자 수</h3>
           <div className="mt-4 flex items-end justify-between">
             <div>
-              <p className="text-4xl font-bold text-[#1e1b39] dark:text-white">1,321</p>
-              <p className="mt-1 text-sm font-medium text-[#ff718b]">-7.69% ↘</p>
+              <p className="text-4xl font-bold text-[#1e1b39] dark:text-white">
+                {summary ? formatNumber(summary.uniqueVisitors.value) : "–"}
+              </p>
+              {summary && <ChangeRate value={summary.uniqueVisitors.changeRate} />}
             </div>
-            <div className="h-16 w-24">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={[{v:620},{v:732},{v:980},{v:842},{v:1190},{v:1310},{v:1087}]}>
-                  <Line type="monotone" dataKey="v" stroke="#ff718b" strokeWidth={2} dot={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
+            {summary && <Sparkline data={summary.uniqueVisitors.trend} color="#ff718b" />}
           </div>
         </div>
 
         {/* Active Visitors */}
-        <div className="overflow-hidden rounded-xl bg-white p-6 shadow-sm dark:bg-white/5">
+        <div className={STAT_CARD_CLASS}>
           <p className="text-sm text-[#9291a5]">실시간 현황</p>
-          <h3 className="text-lg font-bold text-[#1e1b39] dark:text-white">현재 활성 방문자 (최근 5분)</h3>
+          <h3 className="text-lg font-bold text-[#1e1b39] dark:text-white">
+            현재 활성 방문자 (최근 {summary?.activeVisitors.windowMinutes ?? 5}분)
+          </h3>
           <div className="mt-4 flex items-end justify-between">
-            <div>
-              <p className="text-4xl font-bold text-[#1e1b39] dark:text-white">635</p>
-              <p className="mt-1 text-sm font-medium text-[#04ce00]">+21.01% ↗</p>
-            </div>
-            <div className="h-16 w-24">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={[{v:420},{v:532},{v:780},{v:942},{v:890},{v:810},{v:687}]}>
-                  <Line type="monotone" dataKey="v" stroke="#2d5bff" strokeWidth={2} dot={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
+            <p className="text-4xl font-bold text-[#1e1b39] dark:text-white">
+              {summary ? formatNumber(summary.activeVisitors.value) : "–"}
+            </p>
           </div>
         </div>
       </div>
@@ -252,51 +295,18 @@ export default function DashboardPage() {
         title="유입 경로 분석"
         subtitle="방문자 유입 추이"
         actions={
-          <div className="flex gap-2 rounded-[15px] bg-[#f8f8ff] p-1">
-            <button
-              onClick={() => setReferrerFilter("daily")}
-              className={`rounded-[13px] px-4 py-2 text-sm font-medium transition-colors ${
-                referrerFilter === "daily"
-                  ? "bg-[#1e1b39] text-white"
-                  : "text-[#9291a5] hover:text-[#1e1b39]"
-              }`}
-            >
-              일별
-            </button>
-            <button
-              onClick={() => setReferrerFilter("weekly")}
-              className={`rounded-[13px] px-4 py-2 text-sm font-medium transition-colors ${
-                referrerFilter === "weekly"
-                  ? "bg-[#1e1b39] text-white"
-                  : "text-[#9291a5] hover:text-[#1e1b39]"
-              }`}
-            >
-              주별
-            </button>
-            <button
-              onClick={() => setReferrerFilter("monthly")}
-              className={`rounded-[13px] px-4 py-2 text-sm font-medium transition-colors ${
-                referrerFilter === "monthly"
-                  ? "bg-[#1e1b39] text-white"
-                  : "text-[#9291a5] hover:text-[#1e1b39]"
-              }`}
-            >
-              월별
-            </button>
+          <div className="rounded-[15px] bg-[#f8f8ff] px-4 py-2 text-sm font-medium text-[#1e1b39]">
+            최근 {analytics?.referrers.range.days ?? 7}일
           </div>
         }
       >
         <div className="flex items-start gap-4">
           <div className="flex-1">
             <ResponsiveContainer width="100%" height={350}>
-              <BarChart data={(
-                referrerFilter === "daily" ? dailyReferrerData :
-                referrerFilter === "weekly" ? weeklyReferrerData :
-                monthlyReferrerData
-              ) as any}>
+              <BarChart data={referrerRows}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e5e5ef" vertical={false} />
                 <XAxis
-                  dataKey={referrerFilter === "daily" ? "time" : referrerFilter === "monthly" ? "month" : "day"}
+                  dataKey="day"
                   tick={{ fill: "#615e83", fontSize: 14 }}
                   tickLine={false}
                   axisLine={false}
@@ -305,7 +315,7 @@ export default function DashboardPage() {
                   tick={{ fill: "#615e83", fontSize: 16 }}
                   tickLine={false}
                   axisLine={false}
-                  tickFormatter={(value) => `${value / 1000}k`}
+                  tickFormatter={formatCompact}
                 />
                 <Tooltip
                   contentStyle={{
@@ -319,20 +329,18 @@ export default function DashboardPage() {
                   }}
                   labelStyle={{ color: "white" }}
                   itemStyle={{ color: "white" }}
-                  formatter={(value: any) => value.toLocaleString()}
+                  formatter={(value) => (typeof value === "number" ? value.toLocaleString() : value)}
                 />
-                {selectedReferrers.has("TikTok") && (
-                  <Bar dataKey="TikTok" fill="#962dff" radius={[5, 5, 0, 0]} />
-                )}
-                {selectedReferrers.has("Google") && (
-                  <Bar dataKey="Google" fill="#4a3aff" radius={[5, 5, 0, 0]} />
-                )}
-                {selectedReferrers.has("Naver") && (
-                  <Bar dataKey="Naver" fill="#e0c6fd" radius={[5, 5, 0, 0]} />
-                )}
-                {selectedReferrers.has("Instagram") && (
-                  <Bar dataKey="Instagram" fill="#93aafd" radius={[5, 5, 0, 0]} />
-                )}
+                {referrerCategories
+                  .filter((category) => isReferrerSelected(category.name))
+                  .map((category) => (
+                    <Bar
+                      key={category.name}
+                      dataKey={category.name}
+                      fill={category.color}
+                      radius={[5, 5, 0, 0]}
+                    />
+                  ))}
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -340,20 +348,21 @@ export default function DashboardPage() {
             <button
               onClick={selectAllReferrers}
               className={`flex items-center gap-2 text-left text-sm transition-all ${
-                selectedReferrers.size === 4
+                allReferrersSelected
                   ? "rounded-full border border-[#4a3aff] bg-[#f2f1ff] px-4 py-2 text-[#4a3aff]"
                   : "px-2 py-1 text-[#1e1b39] hover:opacity-70 dark:text-white"
               }`}
             >
               <span
                 className={`h-3 w-3 rounded-full border-2 border-[#4a3aff] transition-colors ${
-                  selectedReferrers.size === 4 ? "bg-[#4a3aff]" : "bg-transparent"
+                  allReferrersSelected ? "bg-[#4a3aff]" : "bg-transparent"
                 }`}
               ></span>
               전체 카테고리
             </button>
             {referrerCategories.map((category) => {
-              const isOnlySelected = selectedReferrers.size === 1 && selectedReferrers.has(category.name);
+              const isOnlySelected =
+                selectedReferrerCount === 1 && isReferrerSelected(category.name);
               return (
                 <button
                   key={category.name}
@@ -377,7 +386,7 @@ export default function DashboardPage() {
                     className={`h-3 w-3 flex-shrink-0 rounded-full border-2 transition-colors`}
                     style={{
                       borderColor: category.color,
-                      backgroundColor: selectedReferrers.has(category.name)
+                      backgroundColor: isReferrerSelected(category.name)
                         ? category.color
                         : "transparent",
                     }}
@@ -386,7 +395,7 @@ export default function DashboardPage() {
                     {category.name}
                   </span>
                   <span className={`ml-auto ${isOnlySelected ? "opacity-70" : "text-[#9291a5]"}`}>
-                    - {category.percentage}
+                    - {category.percentage}%
                   </span>
                 </button>
               );
@@ -402,9 +411,9 @@ export default function DashboardPage() {
         actions={
           <div className="flex gap-2 rounded-[15px] bg-[#f8f8ff] p-1">
             <button
-              onClick={() => setMonthFilter("hour")}
+              onClick={() => setGranularity("hour")}
               className={`rounded-[13px] px-4 py-2 text-sm font-medium transition-colors ${
-                monthFilter === "hour"
+                granularity === "hour"
                   ? "bg-[#1e1b39] text-white"
                   : "text-[#9291a5] hover:text-[#1e1b39]"
               }`}
@@ -412,9 +421,9 @@ export default function DashboardPage() {
               시간별
             </button>
             <button
-              onClick={() => setMonthFilter("day")}
+              onClick={() => setGranularity("day")}
               className={`rounded-[13px] px-4 py-2 text-sm font-medium transition-colors ${
-                monthFilter === "day"
+                granularity === "day"
                   ? "bg-[#1e1b39] text-white"
                   : "text-[#9291a5] hover:text-[#1e1b39]"
               }`}
@@ -425,10 +434,10 @@ export default function DashboardPage() {
         }
       >
         <ResponsiveContainer width="100%" height={350}>
-          <BarChart data={monthFilter === "hour" ? hourlyTimeData : dailyTimeData as any} barSize={24}>
+          <BarChart data={visitTimes} barSize={24}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e5e5ef" vertical={false} />
             <XAxis
-              dataKey={monthFilter === "hour" ? "time" : "day"}
+              dataKey="label"
               tick={{ fill: "#615e83", fontSize: 12 }}
               tickLine={false}
               axisLine={false}
@@ -437,13 +446,15 @@ export default function DashboardPage() {
               tick={{ fill: "#615e83", fontSize: 12 }}
               tickLine={false}
               axisLine={false}
-              tickFormatter={(value) => `${value / 1000}k`}
+              tickFormatter={formatCompact}
             />
             <Tooltip
               content={({ active, payload }) => {
                 if (active && payload && payload.length) {
                   const data = payload[0].payload;
-                  const label = monthFilter === "hour" ? data.time : data.day;
+                  const label = analytics?.visitTimes.granularity === "hour"
+                    ? `${data.label}시`
+                    : data.label;
                   const value = payload[0].value;
                   return (
                     <div
@@ -465,7 +476,7 @@ export default function DashboardPage() {
               }}
             />
             <Bar dataKey="value" radius={[5, 5, 0, 0]}>
-              {(monthFilter === "hour" ? hourlyTimeData : dailyTimeData).map((_: any, index: number) => (
+              {visitTimes.map((_, index) => (
                 <Cell key={`cell-${index}`} fill="url(#barGradient)" />
               ))}
             </Bar>
@@ -478,6 +489,7 @@ export default function DashboardPage() {
           </BarChart>
         </ResponsiveContainer>
       </Card>
+      </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Device Horizontal Bars */}
@@ -485,27 +497,8 @@ export default function DashboardPage() {
           title="디바이스 분석"
           subtitle="기기별 접속 통계"
           actions={
-            <div className="flex gap-2 rounded-[15px] bg-[#f8f8ff] p-1">
-              <button
-                onClick={() => setDeviceFilter("monthly")}
-                className={`rounded-[13px] px-4 py-2 text-sm font-medium transition-colors ${
-                  deviceFilter === "monthly"
-                    ? "bg-[#1e1b39] text-white"
-                    : "text-[#9291a5] hover:text-[#1e1b39]"
-                }`}
-              >
-                월별
-              </button>
-              <button
-                onClick={() => setDeviceFilter("daily")}
-                className={`rounded-[13px] px-4 py-2 text-sm font-medium transition-colors ${
-                  deviceFilter === "daily"
-                    ? "bg-[#1e1b39] text-white"
-                    : "text-[#9291a5] hover:text-[#1e1b39]"
-                }`}
-              >
-                일별
-              </button>
+            <div className="rounded-[15px] bg-[#f8f8ff] px-4 py-2 text-sm font-medium text-[#1e1b39]">
+              최근 7일
             </div>
           }
         >
@@ -652,10 +645,10 @@ export default function DashboardPage() {
         {/* Active Visitors Area Chart */}
         <Card
           title="활성 방문자"
-          subtitle="실시간 방문 현황"
+          subtitle="실시간 방문 현황(최근 5분)"
           actions={
             <div className="text-right">
-              <p className="text-3xl font-bold text-[#1e1b39] dark:text-white">1,027</p>
+              <p className="text-3xl font-bold text-[#1e1b39] dark:text-white">635</p>
               <p className="text-sm font-medium text-[#04ce00]">↗ 12.75%</p>
             </div>
           }

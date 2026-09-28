@@ -12,3 +12,18 @@ export function formatDate(value: string): string {
     day: "numeric",
   }).format(new Date(value));
 }
+
+export function formatCompact(value: number): string {
+  return new Intl.NumberFormat("en-US", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  })
+    .format(value)
+    .toLowerCase();
+}
+
+export function formatChangeRate(value: number): string {
+  const sign = value > 0 ? "+" : "";
+  const arrow = value > 0 ? "↗" : value < 0 ? "↘" : "";
+  return `${sign}${value.toFixed(2)}% ${arrow}`.trim();
+}
