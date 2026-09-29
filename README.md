@@ -69,9 +69,13 @@ npm install
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:8000
+# 백엔드 없이 mock 응답으로 실행하려면 true
+NEXT_PUBLIC_API_MOCK=false
 ```
 
 `NEXT_PUBLIC_API_URL`은 FastAPI Backend의 주소입니다.
+
+`NEXT_PUBLIC_API_MOCK=true`이면 API를 호출하지 않고 스펙(`POST /api/users`, `POST·GET /api/links`, `GET /api/links/{linkId}/analytics`)과 같은 형태의 가짜 응답을 사용합니다.
 
 
 ### 4. 개발 서버 실행

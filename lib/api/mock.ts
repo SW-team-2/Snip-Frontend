@@ -1,0 +1,170 @@
+// NEXT_PUBLIC_API_MOCK=true 일 때 사용하는 in-memory mock.
+// 응답 형태는 api-docs 스펙과 동일하게 맞추고, 백엔드가 준비되면 환경변수만 끄면 된다.
+
+import { createApiError } from "@/lib/api/client";
+import type {
+  CreateLinkRequest,
+  Link,
+  LinkAnalytics,
+  LinkList,
+  LinkListParams,
+  RegisterUserResult,
+  User,
+  VisitTimeGranularity,
+} from "@/types/api";
+
+const SHORT_BASE_URL = "https://snip.example.com";
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+const REFERRER_NAMES = ["Instagram", "Google", "Naver", "Direct", "Others"];
+
+const users = new Map<string, User>();
+const linksByUser = new Map<number, Link[]>();
+let nextUserId = 1;
+let nextLinkId = 1001;
+
+function delay<T>(value: T): Promise<T> {
+  return new Promise((resolve) => setTimeout(() => resolve(value), 300));
+}
+
+// linkId 를 seed 로 매번 같은 값을 만든다.
+function seededRandom(seed: number) {
+  let t = seed;
+  return () => {
+    t = (t + 0x6d2b79f5) | 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function randomCode(): string {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+}
+
+function makeLink(id: number, originalUrl: string, createdAt: string, totalClicks: number): Link {
+  const code = randomCode();
+  return {
+    id,
+    code,
+    shortUrl: `${SHORT_BASE_URL}/${code}`,
+    originalUrl,
+    createdAt,
+    expiresAt: null,
+    status: "active",
+    totalClicks,
+  };
+}
+
+// 새로고침으로 mock 메모리가 비어도 저장된 X-User-Id 로 계속 쓸 수 있게 샘플 링크를 채운다.
+function getUserLinks(userId: number): Link[] {
+  let links = linksByUser.get(userId);
+  if (!links) {
+    const now = Date.now();
+    const day = 24 * 60 * 60 * 1000;
+    links = [
+      makeLink(userId * 100 + 1, "https://www.sogang.ac.kr/ko/news", new Date(now - 1 * day).toISOString(), 1284),
+      makeLink(userId * 100 + 2, "https://github.com/SW-team-2/Snip-Frontend", new Date(now - 3 * day).toISOString(), 562),
+      makeLink(userId * 100 + 3, "https://www.naver.com", new Date(now - 6 * day).toISOString(), 97),
+    ];
+    linksByUser.set(userId, links);
+  }
+  return links;
+}
+
+function requireUser(userId: number) {
+  if (!Number.isInteger(userId) || userId <= 0) throw createApiError(401, "USER_REQUIRED");
+}
+
+export async function registerUser(name: string): Promise<RegisterUserResult> {
+  const trimmed = name.trim();
+  if (trimmed.length < 2 || trimmed.length > 30) throw createApiError(422, "VALIDATION_ERROR", "name");
+
+  const existing = users.get(trimmed);
+  if (existing) return delay({ user: existing, isNew: false });
+
+  const user: User = { id: nextUserId++, name: trimmed, createdAt: new Date().toISOString() };
+  users.set(trimmed, user);
+  return delay({ user, isNew: true });
+}
+
+export async function createLink(userId: number, body: CreateLinkRequest): Promise<Link> {
+  requireUser(userId);
+  if (!/^https?:\/\//i.test(body.originalUrl)) throw createApiError(400, "INVALID_URL");
+
+  const link = makeLink(nextLinkId++, body.originalUrl, new Date().toISOString(), 0);
+  getUserLinks(userId).unshift(link);
+  return delay(link);
+}
+
+export async function listLinks(userId: number, { page = 1, pageSize = 20, sort = "createdAtDesc" }: LinkListParams = {}): Promise<LinkList> {
+  requireUser(userId);
+  const sorted = [...getUserLinks(userId)].sort((a, b) => {
+    if (sort === "clicksDesc") return b.totalClicks - a.totalClicks;
+    const diff = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+    return sort === "createdAtAsc" ? diff : -diff;
+  });
+  const start = (page - 1) * pageSize;
+  return delay({ items: sorted.slice(start, start + pageSize), page, pageSize, total: sorted.length });
+}
+
+export async function getLinkAnalytics(userId: number, linkId: number, granularity: VisitTimeGranularity): Promise<LinkAnalytics> {
+  requireUser(userId);
+  const link = getUserLinks(userId).find((item) => item.id === linkId);
+  if (!link) throw createApiError(404, "LINK_NOT_FOUND");
+
+  const random = seededRandom(linkId);
+  const scale = Math.max(link.totalClicks, 50);
+  const trend = (base: number) => Array.from({ length: 7 }, () => Math.round(base * (0.6 + random() * 0.8)));
+
+  const clicksTrend = trend(scale / 7);
+  const visitorsTrend = clicksTrend.map((value) => Math.round(value * (0.5 + random() * 0.3)));
+  const sum = (values: number[]) => values.reduce((acc, value) => acc + value, 0);
+
+  const today = new Date();
+  const dates = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today);
+    date.setUTCDate(today.getUTCDate() - (6 - index));
+    return date;
+  });
+
+  const weights = REFERRER_NAMES.map(() => 0.2 + random());
+  const weightSum = sum(weights);
+  const percentages = weights.map((weight) => Math.round((weight / weightSum) * 1000) / 10);
+
+  const visitTimeLabels =
+    granularity === "hour"
+      ? Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"))
+      : ["월", "화", "수", "목", "금", "토", "일"];
+
+  return delay({
+    link,
+    generatedAt: new Date().toISOString(),
+    summary: {
+      totalClicks: { value: sum(clicksTrend), changeRate: Math.round((random() * 60 - 20) * 100) / 100, trend: clicksTrend },
+      uniqueVisitors: { value: sum(visitorsTrend), changeRate: Math.round((random() * 60 - 30) * 100) / 100, trend: visitorsTrend },
+      // 실시간 값이라 5분 자동 갱신이 화면에서 보이도록 호출할 때마다 달라지게 한다.
+      activeVisitors: { value: Math.round(Math.random() * 40), windowMinutes: 5 },
+    },
+    referrers: {
+      range: {
+        days: 7,
+        from: dates[0].toISOString().slice(0, 10),
+        to: dates[6].toISOString().slice(0, 10),
+      },
+      series: dates.map((date, index) => ({
+        date: date.toISOString().slice(0, 10),
+        day: WEEKDAYS[date.getUTCDay()],
+        items: REFERRER_NAMES.map((name, nameIndex) => ({
+          name,
+          value: Math.round(clicksTrend[index] * (weights[nameIndex] / weightSum)),
+        })),
+      })),
+      categories: REFERRER_NAMES.map((name, index) => ({ name, percentage: percentages[index] })),
+    },
+    visitTimes: {
+      granularity,
+      series: visitTimeLabels.map((label) => ({ label, value: Math.round((scale / visitTimeLabels.length) * (0.3 + random())) })),
+    },
+  });
+}
