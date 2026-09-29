@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Line, LineChart, ResponsiveContainer } from "recharts";
 
-import { formatChangeRate, formatNumber } from "@/lib/utils/format";
+import { formatChangeRate, formatNumber, formatTime } from "@/lib/utils/format";
 import type { LinkAnalytics, MetricWithTrend } from "@/types/api";
 
 interface StatTileProps {
@@ -55,7 +55,13 @@ function ChangeRate({ metric }: { metric: MetricWithTrend }) {
   );
 }
 
-export function SummaryCards({ summary }: { summary: LinkAnalytics["summary"] }) {
+interface SummaryCardsProps {
+  summary: LinkAnalytics["summary"];
+  activeVisitorsUpdatedAt: string;
+  activeVisitorsRefreshMinutes: number;
+}
+
+export function SummaryCards({ summary, activeVisitorsUpdatedAt, activeVisitorsRefreshMinutes }: SummaryCardsProps) {
   const { totalClicks, uniqueVisitors, activeVisitors } = summary;
 
   return (
@@ -81,10 +87,15 @@ export function SummaryCards({ summary }: { summary: LinkAnalytics["summary"] })
         title={`현재 활성 방문자 (최근 ${activeVisitors.windowMinutes}분)`}
         value={activeVisitors.value}
         footer={
-          <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-[#2d5bff]">
-            <span className="size-2 animate-pulse rounded-full bg-[#2d5bff]" aria-hidden="true" />
-            실시간
-          </p>
+          <>
+            <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-[#2d5bff]">
+              <span className="size-2 animate-pulse rounded-full bg-[#2d5bff]" aria-hidden="true" />
+              실시간
+            </p>
+            <p className="mt-1 text-xs text-[#9291a5]">
+              마지막 갱신 {formatTime(activeVisitorsUpdatedAt)} · {activeVisitorsRefreshMinutes}분마다 자동 갱신
+            </p>
+          </>
         }
       />
     </div>

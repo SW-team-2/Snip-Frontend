@@ -50,7 +50,11 @@ interface ApiFetchOptions {
   userId?: number;
 }
 
-export async function apiFetch<T>(path: string, { method = "GET", body, query, userId }: ApiFetchOptions = {}): Promise<T> {
+// 응답 코드로 결과를 구분해야 하는 요청(POST /api/users 의 200/201 등)은 status 까지 함께 받는다.
+export async function apiRequest<T>(
+  path: string,
+  { method = "GET", body, query, userId }: ApiFetchOptions = {},
+): Promise<{ data: T; status: number }> {
   const url = new URL(path, API_BASE_URL);
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined) url.searchParams.set(key, String(value));
@@ -85,7 +89,12 @@ export async function apiFetch<T>(path: string, { method = "GET", body, query, u
     throw new ApiError(response.status, code, message, errorBody?.field);
   }
 
-  return (payload as ApiEnvelope<T>).data;
+  return { data: (payload as ApiEnvelope<T>).data, status: response.status };
+}
+
+export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+  const { data } = await apiRequest<T>(path, options);
+  return data;
 }
 
 // mock 응답에서도 실제 API 와 같은 에러를 던지기 위해 사용한다.

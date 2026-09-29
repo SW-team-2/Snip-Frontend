@@ -10,9 +10,13 @@ import { SummaryCards } from "@/components/dashboard/SummaryCards";
 import { VisitTimeSection } from "@/components/dashboard/VisitTimeSection";
 import { Card } from "@/components/ui/Card";
 import { NicknameForm } from "@/components/user/NicknameForm";
+import { VisitorTypeNotice } from "@/components/user/VisitorTypeNotice";
 import { getErrorMessage, getLinkAnalytics, isApiError, listLinks } from "@/lib/api";
 import { useUser, type StoredUser } from "@/lib/user/useUser";
 import type { Link as ShortLink, LinkAnalytics, VisitTimeGranularity } from "@/types/api";
+
+// 팀 합의: 실시간 활성 방문자만 5분마다 자동 갱신한다. 나머지 통계는 링크·토글을 바꿀 때만 다시 불러온다.
+const ACTIVE_VISITORS_REFRESH_MS = 5 * 60 * 1000;
 
 // useSearchParams 를 쓰는 영역은 Suspense 경계 안에 둔다.
 export default function DashboardPage() {
@@ -50,6 +54,7 @@ function linkLabel(link: ShortLink) {
 
 type LinksState = { items: ShortLink[] } | { error: string };
 type AnalyticsResult = { key: string; data: LinkAnalytics } | { key: string; error: unknown };
+type ActiveVisitorsUpdate = { linkId: number; activeVisitors: LinkAnalytics["summary"]["activeVisitors"]; generatedAt: string };
 
 function Dashboard({ user }: { user: StoredUser }) {
   const { clearUser } = useUser();
@@ -64,6 +69,7 @@ function Dashboard({ user }: { user: StoredUser }) {
   const [analyticsResult, setAnalyticsResult] = useState<AnalyticsResult | null>(null);
   // 시간별/일별 토글로 다시 불러오는 동안 같은 링크의 이전 데이터를 계속 보여 주기 위해 보관한다.
   const [lastAnalytics, setLastAnalytics] = useState<LinkAnalytics | null>(null);
+  const [activeVisitorsUpdate, setActiveVisitorsUpdate] = useState<ActiveVisitorsUpdate | null>(null);
 
   const links = linksState && "items" in linksState ? linksState.items : null;
   const selectedLinkId = linkIdParam !== null ? Number(linkIdParam) : (links?.[0]?.id ?? null);
@@ -104,14 +110,33 @@ function Dashboard({ user }: { user: StoredUser }) {
       .catch((error) => {
         if (!cancelled) setAnalyticsResult({ key, error });
       });
+
+    // 활성 방문자 전용 API 가 없어 analytics 를 다시 받되, activeVisitors 만 반영한다.
+    // 실패하면 보던 값을 그대로 두고 다음 주기에 다시 시도한다.
+    const timer = window.setInterval(() => {
+      getLinkAnalytics(user.id, selectedLinkId, granularity)
+        .then((data) => {
+          if (cancelled) return;
+          setActiveVisitorsUpdate({ linkId: data.link.id, activeVisitors: data.summary.activeVisitors, generatedAt: data.generatedAt });
+        })
+        .catch(() => {});
+    }, ACTIVE_VISITORS_REFRESH_MS);
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
     };
   }, [user.id, selectedLinkId, isValidLinkId, granularity, analyticsRetry]);
 
   const currentResult = analyticsResult?.key === requestKey ? analyticsResult : null;
   const analyticsError = currentResult && "error" in currentResult ? currentResult.error : null;
   const analytics = lastAnalytics && lastAnalytics.link.id === selectedLinkId ? lastAnalytics : null;
+  // 5분마다 받은 활성 방문자 값이 전체 통계보다 최신일 때만 덮어쓴다.
+  const latestActive =
+    analytics &&
+    activeVisitorsUpdate?.linkId === analytics.link.id &&
+    Date.parse(activeVisitorsUpdate.generatedAt) > Date.parse(analytics.generatedAt)
+      ? activeVisitorsUpdate
+      : null;
   const isLoading = isValidLinkId && currentResult === null;
   const isNotFound = !isValidLinkId ? linkIdParam !== null : isApiError(analyticsError) && analyticsError.status === 404;
 
@@ -142,12 +167,15 @@ function Dashboard({ user }: { user: StoredUser }) {
             </select>
           )}
         </div>
-        <p className="text-sm text-[#9291a5]">
-          <span className="font-semibold text-[#1e1b39] dark:text-white">{user.name}</span> 님 ·{" "}
-          <button type="button" onClick={clearUser} className="underline underline-offset-4 hover:text-[#1e1b39] dark:hover:text-white">
-            닉네임 변경
-          </button>
-        </p>
+        <div className="text-right">
+          <VisitorTypeNotice className="mb-1 text-sm font-semibold text-[#4a3aff] dark:text-[#a59dff]" />
+          <p className="text-sm text-[#9291a5]">
+            <span className="font-semibold text-[#1e1b39] dark:text-white">{user.name}</span> 님 ·{" "}
+            <button type="button" onClick={clearUser} className="underline underline-offset-4 hover:text-[#1e1b39] dark:hover:text-white">
+              닉네임 변경
+            </button>
+          </p>
+        </div>
       </div>
 
       {linksState && "error" in linksState && (
@@ -178,7 +206,11 @@ function Dashboard({ user }: { user: StoredUser }) {
         <>
           {analytics ? (
             <>
-              <SummaryCards summary={analytics.summary} />
+              <SummaryCards
+                summary={latestActive ? { ...analytics.summary, activeVisitors: latestActive.activeVisitors } : analytics.summary}
+                activeVisitorsUpdatedAt={latestActive?.generatedAt ?? analytics.generatedAt}
+                activeVisitorsRefreshMinutes={ACTIVE_VISITORS_REFRESH_MS / 60_000}
+              />
               <ReferrerSection key={analytics.link.id} referrers={analytics.referrers} />
               <VisitTimeSection
                 visitTimes={analytics.visitTimes}

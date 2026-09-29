@@ -8,6 +8,7 @@ import type {
   LinkAnalytics,
   LinkList,
   LinkListParams,
+  RegisterUserResult,
   User,
   VisitTimeGranularity,
 } from "@/types/api";
@@ -75,16 +76,16 @@ function requireUser(userId: number) {
   if (!Number.isInteger(userId) || userId <= 0) throw createApiError(401, "USER_REQUIRED");
 }
 
-export async function registerUser(name: string): Promise<User> {
+export async function registerUser(name: string): Promise<RegisterUserResult> {
   const trimmed = name.trim();
   if (trimmed.length < 2 || trimmed.length > 30) throw createApiError(422, "VALIDATION_ERROR", "name");
 
-  let user = users.get(trimmed);
-  if (!user) {
-    user = { id: nextUserId++, name: trimmed, createdAt: new Date().toISOString() };
-    users.set(trimmed, user);
-  }
-  return delay(user);
+  const existing = users.get(trimmed);
+  if (existing) return delay({ user: existing, isNew: false });
+
+  const user: User = { id: nextUserId++, name: trimmed, createdAt: new Date().toISOString() };
+  users.set(trimmed, user);
+  return delay({ user, isNew: true });
 }
 
 export async function createLink(userId: number, body: CreateLinkRequest): Promise<Link> {
@@ -142,7 +143,8 @@ export async function getLinkAnalytics(userId: number, linkId: number, granulari
     summary: {
       totalClicks: { value: sum(clicksTrend), changeRate: Math.round((random() * 60 - 20) * 100) / 100, trend: clicksTrend },
       uniqueVisitors: { value: sum(visitorsTrend), changeRate: Math.round((random() * 60 - 30) * 100) / 100, trend: visitorsTrend },
-      activeVisitors: { value: Math.round(random() * 40), windowMinutes: 5 },
+      // 실시간 값이라 5분 자동 갱신이 화면에서 보이도록 호출할 때마다 달라지게 한다.
+      activeVisitors: { value: Math.round(Math.random() * 40), windowMinutes: 5 },
     },
     referrers: {
       range: {

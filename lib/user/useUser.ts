@@ -6,11 +6,17 @@ export interface StoredUser {
   name: string;
 }
 
+// 닉네임 입력 결과: 신규(201) / 기존(200) 방문자
+export type VisitorType = "new" | "returning";
+
 const STORAGE_KEY = "snip:user";
 const CHANGE_EVENT = "snip:user-change";
 
 let cachedRaw: string | null = null;
 let cachedUser: StoredUser | null = null;
+// 입장 직후 안내용이라 localStorage 에 저장하지 않고 새로고침 전까지만 유지한다.
+// 다른 탭에서 사용자가 바뀐 경우를 가리기 위해 userId 를 함께 둔다.
+let visitorEntry: { userId: number; type: VisitorType } | null = null;
 
 function readRaw(): string | null {
   try {
@@ -48,6 +54,14 @@ function getServerSnapshot(): undefined {
   return undefined;
 }
 
+function getVisitorEntrySnapshot() {
+  return visitorEntry;
+}
+
+function getServerVisitorEntrySnapshot() {
+  return null;
+}
+
 function subscribe(onChange: () => void) {
   window.addEventListener("storage", onChange);
   window.addEventListener(CHANGE_EVENT, onChange);
@@ -61,7 +75,8 @@ function notify() {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
-export function saveStoredUser(user: StoredUser) {
+export function saveStoredUser(user: StoredUser, visitorType?: VisitorType) {
+  visitorEntry = visitorType ? { userId: user.id, type: visitorType } : null;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ id: user.id, name: user.name }));
   } catch {
@@ -80,6 +95,7 @@ export function clearStoredUser() {
   }
   cachedRaw = null;
   cachedUser = null;
+  visitorEntry = null;
   notify();
 }
 
@@ -88,8 +104,12 @@ export function clearStoredUser() {
  * - undefined: 아직 확인 전(서버 렌더링/하이드레이션 직전)
  * - null: 닉네임 미입력
  * - StoredUser: 입력 완료
+ *
+ * visitorType 값: 이번 탭에서 닉네임을 입력해 입장한 경우에만 있고, 새로고침 후에는 null
  */
 export function useUser() {
   const user = useSyncExternalStore<StoredUser | null | undefined>(subscribe, getSnapshot, getServerSnapshot);
-  return { user, saveUser: saveStoredUser, clearUser: clearStoredUser };
+  const entry = useSyncExternalStore(subscribe, getVisitorEntrySnapshot, getServerVisitorEntrySnapshot);
+  const visitorType = user && entry?.userId === user.id ? entry.type : null;
+  return { user, visitorType, saveUser: saveStoredUser, clearUser: clearStoredUser };
 }

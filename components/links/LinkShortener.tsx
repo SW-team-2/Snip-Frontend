@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type SubmitEvent } from "react";
 
 import { NicknameForm } from "@/components/user/NicknameForm";
+import { VisitorTypeNotice } from "@/components/user/VisitorTypeNotice";
 import { createLink, getErrorMessage } from "@/lib/api";
 import { useUser, type StoredUser } from "@/lib/user/useUser";
 import type { Link as ShortLink } from "@/types/api";
@@ -74,6 +75,7 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
 
   return (
     <>
+      <VisitorTypeNotice className="mb-1 text-base font-semibold text-[#d6dae2]" />
       <p className="text-sm text-[#8e95a3]">
         <span className="font-semibold text-[#d6dae2]">{user.name}</span> 님으로 이용 중 ·{" "}
         <button type="button" onClick={onChangeUser} className="underline underline-offset-4 transition hover:text-white">

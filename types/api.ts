@@ -19,6 +19,12 @@ export interface User {
   createdAt: string;
 }
 
+// 프론트 전용: 응답 코드 201(신규) / 200(기존 닉네임 재진입)을 isNew 로 옮겨 담는다.
+export interface RegisterUserResult {
+  user: User;
+  isNew: boolean;
+}
+
 export type LinkStatus = "active" | "expired";
 
 export interface Link {

@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, apiRequest } from "@/lib/api/client";
 import * as mock from "@/lib/api/mock";
 import type {
   CreateLinkRequest,
@@ -6,6 +6,7 @@ import type {
   LinkAnalytics,
   LinkList,
   LinkListParams,
+  RegisterUserResult,
   User,
   VisitTimeGranularity,
 } from "@/types/api";
@@ -14,10 +15,11 @@ export { ApiError, getErrorMessage, isApiError } from "@/lib/api/client";
 
 const USE_MOCK = process.env.NEXT_PUBLIC_API_MOCK === "true";
 
-// 닉네임 등록(201) / 기존 닉네임 재진입(200) — 둘 다 같은 User 를 돌려준다.
-export function registerUser(name: string): Promise<User> {
+// 닉네임 등록(201) / 기존 닉네임 재진입(200) — 본문은 같은 User 라서 응답 코드로 신규 여부를 구분한다.
+export async function registerUser(name: string): Promise<RegisterUserResult> {
   if (USE_MOCK) return mock.registerUser(name);
-  return apiFetch<User>("/api/users", { method: "POST", body: { name } });
+  const { data, status } = await apiRequest<User>("/api/users", { method: "POST", body: { name } });
+  return { user: data, isNew: status === 201 };
 }
 
 export function createLink(userId: number, body: CreateLinkRequest): Promise<Link> {
