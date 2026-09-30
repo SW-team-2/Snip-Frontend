@@ -1,0 +1,124 @@
+// 브랜치별 배포 대상 (백엔드 레포의 Jenkinsfile 과 같은 구조)
+//   deploy → 운영(prod): 포트 5002, 컨테이너 snip-web, API 는 운영 백엔드(:5001)
+// 브라우저가 호출할 백엔드 주소는 Jenkins Credentials(Secret text)에서 주입 (레포에 서버 주소를 남기지 않음)
+def TARGETS = [
+    'deploy': [name: 'prod', port: '5002', container: 'snip-web', apiUrlCredential: 'snip-api-url-prod'],
+]
+
+pipeline {
+    agent any
+
+    // 브랜치 push 시 GitHub Webhook으로 실행 (Job: Pipeline script from SCM)
+    triggers { githubPush() }
+
+    environment {
+        DOCKERHUB_CREDENTIALS = 'dockerhub-credentials'
+        IMAGE_NAME = 'hjkim18/snip-frontend'   // [본인 DockerHub Username]/[이미지명]
+        // 팀 서버 접속 정보(user@host)는 Jenkins Credentials(Secret text, id: team-server-target)에서 주입
+        // IMAGE_TAG, DEPLOY_* 는 'Resolve target' 단계에서 브랜치에 따라 정해진다.
+    }
+
+    options {
+        timeout(time: 20, unit: 'MINUTES')
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('Resolve target') {
+            steps {
+                script {
+                    def branch = (env.GIT_BRANCH ?: '').replaceFirst('^origin/', '')
+                    def t = TARGETS[branch]
+                    if (t == null) {
+                        error("배포 대상이 아닌 브랜치입니다: '${env.GIT_BRANCH}' (가능: ${TARGETS.keySet()})")
+                    }
+                    env.DEPLOY_ENV            = t.name
+                    env.DEPLOY_PORT           = t.port
+                    env.DEPLOY_CONTAINER      = t.container
+                    env.API_URL_CREDENTIAL    = t.apiUrlCredential
+                    env.IMAGE_TAG             = "${t.name}-${env.BUILD_NUMBER}"
+                    currentBuild.displayName = "#${env.BUILD_NUMBER} ${t.name} (${branch})"
+                    echo "배포 대상: ${t.name} → 팀 서버 포트 ${t.port}, 컨테이너 ${t.container}"
+                }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                withCredentials([string(credentialsId: env.API_URL_CREDENTIAL, variable: 'API_URL')]) {
+                    // --pull: 베이스 이미지(node:22-alpine)의 최신 보안 패치를 항상 반영
+                    sh '''
+                        docker build --pull \
+                          --build-arg NEXT_PUBLIC_API_URL="$API_URL" \
+                          --build-arg NEXT_PUBLIC_API_MOCK=false \
+                          -t "$IMAGE_NAME:$IMAGE_TAG" .
+                    '''
+                }
+            }
+        }
+
+        stage('Push') {
+            steps {
+                script {
+                    docker.withRegistry('https://index.docker.io/v1/', DOCKERHUB_CREDENTIALS) {
+                        def img = docker.image("${IMAGE_NAME}:${env.IMAGE_TAG}")
+                        img.push()                   // :prod-빌드번호
+                        if (env.DEPLOY_ENV == 'prod') {
+                            img.push('latest')       // :latest 는 운영 배포만 가리킨다
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                withCredentials([string(credentialsId: 'team-server-target', variable: 'REMOTE')]) {
+                    sshagent(credentials: ['admin']) {
+                        sh '''
+set -eu
+# 원격 스크립트는 stdin 으로 전달되므로 전체를 { } 로 감싼다 (백엔드 Jenkinsfile 참고).
+ssh "$REMOTE" "IMAGE='${IMAGE_NAME}:${IMAGE_TAG}' CONTAINER='${DEPLOY_CONTAINER}' PORT='${DEPLOY_PORT}' bash -se" <<'ENDSSH'
+{
+set -euo pipefail
+
+docker pull "$IMAGE"
+docker rm -f "$CONTAINER" 2>/dev/null || true
+docker run -d --name "$CONTAINER" \
+  --restart unless-stopped \
+  --security-opt no-new-privileges:true \
+  --cap-drop ALL \
+  -p "$PORT:3000" \
+  "$IMAGE"
+
+# 헬스 체크 (첫 페이지가 200 으로 응답하는지)
+for i in $(seq 1 15); do
+  if docker exec "$CONTAINER" node -e "fetch('http://localhost:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))" < /dev/null; then
+    docker image prune -f
+    docker ps --filter "name=^${CONTAINER}$"
+    exit 0
+  fi
+  sleep 2
+done
+docker logs --tail 50 "$CONTAINER"
+exit 1
+}
+exit 1
+ENDSSH
+'''
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            // Jenkins 서버에 쌓이는 이미지 정리
+            sh 'docker rmi "${IMAGE_NAME}:${IMAGE_TAG}" 2>/dev/null || true'
+            sh 'if [ "${DEPLOY_ENV:-}" = prod ]; then docker rmi "${IMAGE_NAME}:latest" 2>/dev/null || true; fi'
+            sh 'docker image prune -f || true'
+            echo 'Docker Hub 기반 배포 파이프라인 실행 완료.'
+        }
+    }
+}
