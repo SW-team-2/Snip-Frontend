@@ -1,0 +1,16 @@
+.git
+.github/
+.gitignore
+.claude/
+node_modules
+.next
+out
+coverage
+*.tsbuildinfo
+.env*
+npm-debug.log*
+Dockerfile
+.dockerignore
+Jenkinsfile
+README.md
+docs/
