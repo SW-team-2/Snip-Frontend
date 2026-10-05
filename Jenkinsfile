@@ -1,8 +1,10 @@
 // 브랜치별 배포 대상 (백엔드 레포의 Jenkinsfile 과 같은 구조)
-//   deploy → 운영(prod): 포트 5002, 컨테이너 snip-web, API 는 운영 백엔드(:5001)
+//   deploy → 운영(prod): 포트 5002, 컨테이너 snip-web,     API 는 운영 백엔드(:5001)
+//   main   → 개발(dev):  포트 5004, 컨테이너 snip-dev-web, API 는 개발 백엔드(:5003)
 // 브라우저가 호출할 백엔드 주소는 Jenkins Credentials(Secret text)에서 주입 (레포에 서버 주소를 남기지 않음)
 def TARGETS = [
-    'deploy': [name: 'prod', port: '5002', container: 'snip-web', apiUrlCredential: 'snip-api-url-prod'],
+    'deploy': [name: 'prod', port: '5002', container: 'snip-web',     apiUrlCredential: 'snip-api-url-prod'],
+    'main'  : [name: 'dev',  port: '5004', container: 'snip-dev-web', apiUrlCredential: 'snip-api-url-dev'],
 ]
 
 pipeline {
