@@ -59,6 +59,34 @@ pipeline {
             }
         }
 
+        // 정적 분석은 개발(main) 빌드에서만 실행한다 (백엔드 Jenkinsfile 과 같은 구조).
+        // SonarQube Community 는 프로젝트당 브랜치 하나의 결과만 보관하므로, 두 브랜치를 모두 분석하면 이력이 섞인다.
+        stage('SonarQube Analysis') {
+            when { expression { env.DEPLOY_ENV == 'dev' } }
+            steps {
+                script {
+                    // 'sonar', 'sonarqube' 는 Jenkins 관리 → Tools / System 에 등록한 이름
+                    def scannerHome = tool 'sonar'
+                    // 서버 URL·토큰은 withSonarQubeEnv 가 주입 (콘솔 로그에서도 마스킹)
+                    // projectKey·sources 는 sonar-project.properties 에서 읽음
+                    withSonarQubeEnv('sonarqube') {
+                        sh "${scannerHome}/bin/sonar-scanner"
+                    }
+                }
+            }
+        }
+
+        stage('Quality Gate') {
+            when { expression { env.DEPLOY_ENV == 'dev' } }
+            steps {
+                // SonarQube 가 웹훅으로 결과를 알려줄 때까지 대기.
+                // abortPipeline: false → 기준 미달이어도 배포는 진행 (결과만 기록). true 로 바꾸면 배포를 막는다.
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: false
+                }
+            }
+        }
+
         stage('Push') {
             steps {
                 script {
