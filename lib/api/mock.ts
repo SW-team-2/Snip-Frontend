@@ -108,6 +108,15 @@ export async function listLinks(userId: number, { page = 1, pageSize = 20, sort 
   return delay({ items: sorted.slice(start, start + pageSize), page, pageSize, total: sorted.length });
 }
 
+export async function deleteLink(userId: number, linkId: number): Promise<void> {
+  requireUser(userId);
+  const links = getUserLinks(userId);
+  const index = links.findIndex((item) => item.id === linkId);
+  if (index === -1) throw createApiError(404, "LINK_NOT_FOUND");
+  links.splice(index, 1);
+  return delay(undefined);
+}
+
 export async function getLinkAnalytics(userId: number, linkId: number, granularity: VisitTimeGranularity): Promise<LinkAnalytics> {
   requireUser(userId);
   const link = getUserLinks(userId).find((item) => item.id === linkId);

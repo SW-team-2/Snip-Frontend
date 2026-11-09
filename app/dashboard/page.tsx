@@ -11,7 +11,7 @@ import { VisitTimeSection } from "@/components/dashboard/VisitTimeSection";
 import { Card } from "@/components/ui/Card";
 import { NicknameForm } from "@/components/user/NicknameForm";
 import { VisitorTypeNotice } from "@/components/user/VisitorTypeNotice";
-import { getErrorMessage, getLinkAnalytics, isApiError, listLinks } from "@/lib/api";
+import { deleteLink, getErrorMessage, getLinkAnalytics, isApiError, listAllLinks } from "@/lib/api";
 import { useUser, type StoredUser } from "@/lib/user/useUser";
 import type { Link as ShortLink, LinkAnalytics, VisitTimeGranularity } from "@/types/api";
 
@@ -55,6 +55,7 @@ function linkLabel(link: ShortLink) {
 type LinksState = { items: ShortLink[] } | { error: string };
 type AnalyticsResult = { key: string; data: LinkAnalytics } | { key: string; error: unknown };
 type ActiveVisitorsUpdate = { linkId: number; activeVisitors: LinkAnalytics["summary"]["activeVisitors"]; generatedAt: string };
+type DeleteMessage = { tone: "info" | "error"; text: string };
 
 function Dashboard({ user }: { user: StoredUser }) {
   const { clearUser } = useUser();
@@ -70,17 +71,20 @@ function Dashboard({ user }: { user: StoredUser }) {
   // 시간별/일별 토글로 다시 불러오는 동안 같은 링크의 이전 데이터를 계속 보여 주기 위해 보관한다.
   const [lastAnalytics, setLastAnalytics] = useState<LinkAnalytics | null>(null);
   const [activeVisitorsUpdate, setActiveVisitorsUpdate] = useState<ActiveVisitorsUpdate | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteMessage, setDeleteMessage] = useState<DeleteMessage | null>(null);
 
   const links = linksState && "items" in linksState ? linksState.items : null;
   const selectedLinkId = linkIdParam !== null ? Number(linkIdParam) : (links?.[0]?.id ?? null);
+  const selectedLink = links?.find((link) => link.id === selectedLinkId) ?? null;
   const isValidLinkId = selectedLinkId !== null && Number.isInteger(selectedLinkId) && selectedLinkId > 0;
   const requestKey = `${selectedLinkId}:${granularity}:${analyticsRetry}`;
 
   useEffect(() => {
     let cancelled = false;
-    listLinks(user.id, { page: 1, pageSize: 100, sort: "createdAtDesc" })
-      .then((result) => {
-        if (!cancelled) setLinksState({ items: result.items });
+    listAllLinks(user.id, "createdAtDesc")
+      .then((items) => {
+        if (!cancelled) setLinksState({ items });
       })
       .catch((error) => {
         if (!cancelled) setLinksState({ error: getErrorMessage(error) });
@@ -141,30 +145,83 @@ function Dashboard({ user }: { user: StoredUser }) {
   const isNotFound = !isValidLinkId ? linkIdParam !== null : isApiError(analyticsError) && analyticsError.status === 404;
 
   const handleSelectLink = (linkId: string) => {
+    setDeleteMessage(null);
     router.replace(`/dashboard?linkId=${linkId}`, { scroll: false });
+  };
+
+  const handleDeleteLink = async () => {
+    if (!selectedLink || deleting) return;
+    const shortUrl = selectedLink.shortUrl.replace(/^https?:\/\//, "");
+    const confirmed = window.confirm(
+      `${shortUrl} 링크를 삭제할까요?\n삭제하면 목록과 통계에서 사라지고, 단축 주소로도 접속할 수 없어요.`,
+    );
+    if (!confirmed) return;
+
+    setDeleting(true);
+    setDeleteMessage(null);
+    try {
+      await deleteLink(user.id, selectedLink.id);
+      setDeleteMessage({ tone: "info", text: `${shortUrl} 링크를 삭제했어요.` });
+    } catch (error) {
+      if (!(isApiError(error) && error.status === 404)) {
+        setDeleteMessage({ tone: "error", text: getErrorMessage(error) });
+        setDeleting(false);
+        return;
+      }
+      // 이미 삭제됐거나 내 링크가 아니면 목록에 남아 있으면 안 되므로, 삭제 성공처럼 정리하고 목록을 새로 받는다.
+      setDeleteMessage({ tone: "error", text: "링크를 찾을 수 없어요. 링크 목록을 새로 불러왔어요." });
+      setLinksRetry((n) => n + 1);
+    }
+
+    // 목록에서 빼고 linkId 를 비우면, 남은 링크 중 가장 최근 링크가 자동으로 선택된다.
+    setLinksState((prev) =>
+      prev && "items" in prev ? { items: prev.items.filter((link) => link.id !== selectedLink.id) } : prev,
+    );
+    setDeleting(false);
+    router.replace("/dashboard", { scroll: false });
   };
 
   return (
     <div className="flex flex-col gap-4 px-20 py-6">
       <div className="-mb-2 flex flex-wrap items-end justify-between gap-4">
-        <div>
+        {/* 선택한 링크 길이에 따라 셀렉트·삭제 버튼 위치가 흔들리지 않도록 남는 너비를 차지한다. */}
+        <div className="min-w-0 flex-1">
           <h1 className="mb-4 text-2xl font-bold text-[#1e1b39] dark:text-white">분석하려는 링크를 선택하세요.</h1>
           {links && links.length > 0 && (
-            <select
-              value={links.some((link) => link.id === selectedLinkId) ? String(selectedLinkId) : ""}
-              onChange={(event) => handleSelectLink(event.target.value)}
-              aria-label="분석할 링크"
-              className="w-full max-w-xl truncate rounded-lg border border-black/10 bg-white px-4 py-3 text-sm text-[#1e1b39] shadow-sm focus:border-[#4a3aff] focus:outline-none focus:ring-2 focus:ring-[#4a3aff]/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
-            >
-              <option value="" disabled>
-                링크를 선택하세요
-              </option>
-              {links.map((link) => (
-                <option key={link.id} value={link.id}>
-                  {linkLabel(link)}
+            <div className="flex w-full max-w-xl items-center gap-2">
+              <select
+                value={selectedLink ? String(selectedLink.id) : ""}
+                onChange={(event) => handleSelectLink(event.target.value)}
+                aria-label="분석할 링크"
+                className="min-w-0 flex-1 truncate rounded-lg border border-black/10 bg-white px-4 py-3 text-sm text-[#1e1b39] shadow-sm focus:border-[#4a3aff] focus:outline-none focus:ring-2 focus:ring-[#4a3aff]/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+              >
+                <option value="" disabled>
+                  링크를 선택하세요
                 </option>
-              ))}
-            </select>
+                {links.map((link) => (
+                  <option key={link.id} value={link.id}>
+                    {linkLabel(link)}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={handleDeleteLink}
+                disabled={!selectedLink || deleting}
+                aria-label="선택한 링크 삭제"
+                className="shrink-0 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm font-medium text-red-600 shadow-sm hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-400/30 dark:bg-white/5 dark:text-red-400 dark:hover:bg-red-400/10"
+              >
+                {deleting ? "삭제 중…" : "삭제"}
+              </button>
+            </div>
+          )}
+          {deleteMessage && (
+            <p
+              role={deleteMessage.tone === "error" ? "alert" : "status"}
+              className={`mt-2 text-sm ${deleteMessage.tone === "error" ? "text-red-600 dark:text-red-400" : "text-[#615e83] dark:text-white/70"}`}
+            >
+              {deleteMessage.text}
+            </p>
           )}
         </div>
         <div className="text-right">

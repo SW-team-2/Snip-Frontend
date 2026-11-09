@@ -44,7 +44,7 @@ export function getErrorMessage(error: unknown): string {
 }
 
 interface ApiFetchOptions {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "DELETE";
   body?: unknown;
   query?: Record<string, string | number | undefined>;
   userId?: number;
@@ -89,7 +89,8 @@ export async function apiRequest<T>(
     throw new ApiError(response.status, code, message, errorBody?.field);
   }
 
-  return { data: (payload as ApiEnvelope<T>).data, status: response.status };
+  // 204(DELETE 성공)처럼 본문이 없으면 payload 가 null 이다.
+  return { data: (payload as ApiEnvelope<T> | null)?.data as T, status: response.status };
 }
 
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
