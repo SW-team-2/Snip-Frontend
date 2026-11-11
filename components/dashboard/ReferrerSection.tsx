@@ -96,7 +96,7 @@ export function ReferrerSection({ referrers }: { referrers: LinkAnalytics["refer
                   allSelected ? "bg-[#4a3aff]" : "bg-transparent"
                 }`}
               ></span>
-              전체 카테고리
+              <span>전체 카테고리</span>
             </button>
             {categories.map((category) => {
               const isOnlySelected = selected.size === 1 && selected.has(category.name);

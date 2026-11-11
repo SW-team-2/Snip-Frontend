@@ -49,7 +49,9 @@ function ChangeRate({ metric }: { metric: MetricWithTrend }) {
   const arrow = metric.changeRate > 0 ? "↗" : metric.changeRate < 0 ? "↘" : "";
   return (
     <p className="mt-1 text-sm font-medium" style={{ color: changeColor(metric.changeRate) }}>
-      {formatChangeRate(metric.changeRate)} {arrow}
+      <span>
+        {formatChangeRate(metric.changeRate)} {arrow}
+      </span>
       <span className="ml-1 text-xs font-normal text-[#9291a5]">지난 주 대비</span>
     </p>
   );
@@ -90,7 +92,7 @@ export function SummaryCards({ summary, activeVisitorsUpdatedAt, activeVisitorsR
           <>
             <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-[#2d5bff]">
               <span className="size-2 animate-pulse rounded-full bg-[#2d5bff]" aria-hidden="true" />
-              실시간
+              <span>실시간</span>
             </p>
             <p className="mt-1 text-xs text-[#9291a5]">
               마지막 갱신 {formatTime(activeVisitorsUpdatedAt)} · {activeVisitorsRefreshMinutes}분마다 자동 갱신

@@ -41,7 +41,7 @@ export default function LinksPage() {
 
         <p className="flex items-center gap-5 pb-2 text-sm font-medium text-[#8e95a3] sm:pb-0 sm:text-base">
           <span className="h-px w-5 bg-[#747b88]" aria-hidden="true" />
-          짧은 링크로 연결을 빠르게
+          <span>짧은 링크로 연결을 빠르게</span>
           <span className="h-px w-5 bg-[#747b88]" aria-hidden="true" />
         </p>
       </div>
