@@ -6,6 +6,7 @@ import type {
   LinkAnalytics,
   LinkList,
   LinkListParams,
+  LinkSort,
   RegisterUserResult,
   User,
   VisitTimeGranularity,
@@ -33,6 +34,25 @@ export function listLinks(userId: number, params: LinkListParams = {}): Promise<
     userId,
     query: { page: params.page, pageSize: params.pageSize, sort: params.sort },
   });
+}
+
+// GET /api/links 의 pageSize 최대값
+const MAX_PAGE_SIZE = 100;
+
+// 링크가 한 페이지(100개)를 넘어도 모두 받을 때까지 다음 페이지를 이어서 조회한다.
+export async function listAllLinks(userId: number, sort: LinkSort = "createdAtDesc"): Promise<Link[]> {
+  const items: Link[] = [];
+  for (let page = 1; ; page++) {
+    const result = await listLinks(userId, { page, pageSize: MAX_PAGE_SIZE, sort });
+    items.push(...result.items);
+    if (result.items.length === 0 || items.length >= result.total) return items;
+  }
+}
+
+// 204 본문 없음. 남의 링크·없는 링크·이미 삭제된 링크는 모두 404.
+export async function deleteLink(userId: number, linkId: number): Promise<void> {
+  if (USE_MOCK) return mock.deleteLink(userId, linkId);
+  await apiRequest<void>(`/api/links/${linkId}`, { method: "DELETE", userId });
 }
 
 export function getLinkAnalytics(userId: number, linkId: number, visitTimeGranularity: VisitTimeGranularity): Promise<LinkAnalytics> {
