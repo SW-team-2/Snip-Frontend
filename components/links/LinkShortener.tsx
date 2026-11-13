@@ -29,7 +29,7 @@ function validateUrl(value: string): string | null {
   } catch {
     // 아래 메시지로 처리
   }
-  return "http:// 또는 https:// 로 시작하는 URL을 입력해 주세요.";
+  return "http:// 또는 https:// 로 시작하는 URL을 입력해 주세요."; // NOSONAR: 사용자 안내 문구일 뿐 http 통신 코드가 아님
 }
 
 function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: () => void }) {
