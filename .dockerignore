@@ -16,3 +16,5 @@ sonar-project.properties
 .scannerwork/
 README.md
 docs/
+test-results
+playwright-report
