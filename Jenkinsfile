@@ -1,11 +1,13 @@
 // 브랜치별 배포 대상 (백엔드 레포의 Jenkinsfile 과 같은 구조)
 //   deploy → 운영(prod): 포트 5002, 컨테이너 snip-web,     API 는 운영 백엔드(:5001)
 //   main   → 개발(dev):  포트 5004, 컨테이너 snip-dev-web, API 는 개발 백엔드(:5003)
+//   demo/* → 시연(demo): Build · Test 까지만 실행 (Push · Deploy 없음). 일부러 실패시키는 시연용이며 main 에 머지하지 않는다.
 // 브라우저가 호출할 백엔드 주소는 Jenkins Credentials(Secret text)에서 주입 (레포에 서버 주소를 남기지 않음)
 def TARGETS = [
     'deploy': [name: 'prod', port: '5002', container: 'snip-web',     apiUrlCredential: 'snip-api-url-prod'],
     'main'  : [name: 'dev',  port: '5004', container: 'snip-dev-web', apiUrlCredential: 'snip-api-url-dev'],
 ]
+def DEMO_TARGET = [name: 'demo', port: '0', container: 'none', apiUrlCredential: 'snip-api-url-dev']
 
 pipeline {
     agent any
@@ -21,7 +23,8 @@ pipeline {
     }
 
     options {
-        timeout(time: 20, unit: 'MINUTES')
+        // Test 단계에서 Playwright 이미지를 처음 받을 때 시간이 걸리므로 20분 → 30분
+        timeout(time: 30, unit: 'MINUTES')
         disableConcurrentBuilds()
     }
 
@@ -29,10 +32,16 @@ pipeline {
         stage('Resolve target') {
             steps {
                 script {
+                    // 이전 빌드의 로그가 섞이지 않게 비운다 (Build · Test 출력은 ci.log 에 모은다)
+                    sh 'rm -f ci.log'
+
                     def branch = (env.GIT_BRANCH ?: '').replaceFirst('^origin/', '')
                     def t = TARGETS[branch]
+                    if (t == null && branch.startsWith('demo/')) {
+                        t = DEMO_TARGET
+                    }
                     if (t == null) {
-                        error("배포 대상이 아닌 브랜치입니다: '${env.GIT_BRANCH}' (가능: ${TARGETS.keySet()})")
+                        error("배포 대상이 아닌 브랜치입니다: '${env.GIT_BRANCH}' (가능: ${TARGETS.keySet()}, demo/*)")
                     }
                     env.DEPLOY_ENV            = t.name
                     env.DEPLOY_PORT           = t.port
@@ -49,12 +58,31 @@ pipeline {
             steps {
                 withCredentials([string(credentialsId: env.API_URL_CREDENTIAL, variable: 'API_URL')]) {
                     // --pull: 베이스 이미지(node:22-alpine)의 최신 보안 패치를 항상 반영
-                    sh '''
-                        docker build --pull \
-                          --build-arg NEXT_PUBLIC_API_URL="$API_URL" \
-                          --build-arg NEXT_PUBLIC_API_MOCK=false \
-                          -t "$IMAGE_NAME:$IMAGE_TAG" .
-                    '''
+                    // 출력은 ci.log 에도 남긴다. pipefail 이 없으면 docker build 가 실패해도 tee 의 성공 코드로 가려진다.
+                    sh '''#!/bin/bash
+set -euo pipefail
+docker build --pull \
+  --build-arg NEXT_PUBLIC_API_URL="$API_URL" \
+  --build-arg NEXT_PUBLIC_API_MOCK=false \
+  -t "$IMAGE_NAME:$IMAGE_TAG" . 2>&1 | tee -a ci.log
+'''
+                }
+            }
+        }
+
+        // Playwright E2E (mock 모드): 백엔드·DB 없이 화면 흐름만 검증한다.
+        // 실패하면 이후 단계(SonarQube, Push, Deploy)는 실행되지 않는다.
+        stage('Test') {
+            steps {
+                sh '''#!/bin/bash
+set -euo pipefail
+docker build -f Dockerfile.e2e -t "e2e-${BUILD_NUMBER}" . 2>&1 | tee -a ci.log
+docker run --rm --shm-size=1gb --memory=2g --cpus=2 "e2e-${BUILD_NUMBER}" 2>&1 | tee -a ci.log
+'''
+            }
+            post {
+                always {
+                    sh 'docker rmi "e2e-${BUILD_NUMBER}" 2>/dev/null || true'
                 }
             }
         }
@@ -87,7 +115,9 @@ pipeline {
             }
         }
 
+        // 시연 브랜치(demo/*)에서는 Push · Deploy 를 건너뛴다.
         stage('Push') {
+            when { expression { env.DEPLOY_ENV != 'demo' } }
             steps {
                 script {
                     docker.withRegistry('https://index.docker.io/v1/', DOCKERHUB_CREDENTIALS) {
@@ -102,6 +132,7 @@ pipeline {
         }
 
         stage('Deploy') {
+            when { expression { env.DEPLOY_ENV != 'demo' } }
             steps {
                 withCredentials([string(credentialsId: 'team-server-target', variable: 'REMOTE')]) {
                     sshagent(credentials: ['admin']) {
