@@ -32,8 +32,8 @@ pipeline {
         stage('Resolve target') {
             steps {
                 script {
-                    // 이전 빌드의 로그가 섞이지 않게 비운다 (Build · Test 출력은 ci.log 에 모은다)
-                    sh 'rm -f ci.log'
+                    // 이전 빌드의 로그·분석 결과가 섞이지 않게 비운다 (Build · Test 출력은 ci.log 에 모은다)
+                    sh 'rm -f ci.log ci-failure.log ci.passed analysis.json'
 
                     def branch = (env.GIT_BRANCH ?: '').replaceFirst('^origin/', '')
                     def t = TARGETS[branch]
@@ -43,6 +43,7 @@ pipeline {
                     if (t == null) {
                         error("배포 대상이 아닌 브랜치입니다: '${env.GIT_BRANCH}' (가능: ${TARGETS.keySet()}, demo/*)")
                     }
+                    env.CI_BRANCH             = branch
                     env.DEPLOY_ENV            = t.name
                     env.DEPLOY_PORT           = t.port
                     env.DEPLOY_CONTAINER      = t.container
@@ -61,6 +62,7 @@ pipeline {
                     // 출력은 ci.log 에도 남긴다. pipefail 이 없으면 docker build 가 실패해도 tee 의 성공 코드로 가려진다.
                     sh '''#!/bin/bash
 set -euo pipefail
+echo "===== [Build] docker build =====" >> ci.log
 docker build --pull \
   --build-arg NEXT_PUBLIC_API_URL="$API_URL" \
   --build-arg NEXT_PUBLIC_API_MOCK=false \
@@ -76,8 +78,12 @@ docker build --pull \
             steps {
                 sh '''#!/bin/bash
 set -euo pipefail
+echo "===== [Test] docker build (Dockerfile.e2e) =====" >> ci.log
 docker build -f Dockerfile.e2e -t "e2e-${BUILD_NUMBER}" . 2>&1 | tee -a ci.log
+echo "===== [Test] playwright e2e =====" >> ci.log
 docker run --rm --shm-size=1gb --memory=2g --cpus=2 "e2e-${BUILD_NUMBER}" 2>&1 | tee -a ci.log
+# Build · Test 를 모두 통과했다는 표시. 이후(SonarQube · Push · Deploy) 실패에서는 AI 분석을 호출하지 않는다.
+touch ci.passed
 '''
             }
             post {
@@ -180,6 +186,50 @@ ENDSSH
             sh 'if [ "${DEPLOY_ENV:-}" = prod ]; then docker rmi "${IMAGE_NAME}:latest" 2>/dev/null || true; fi'
             sh 'docker image prune -f || true'
             echo 'Docker Hub 기반 배포 파이프라인 실행 완료.'
+        }
+        // Build · Test 가 실패하면 Claude API 로 원인을 분석해 Discord 로 보고한다 (백엔드 ci/README.md, #36 / 프론트 #16).
+        // 분석·보고가 실패해도 빌드 결과(실패)는 바뀌지 않는다.
+        failure {
+            script {
+                if (!fileExists('ci.log')) {
+                    echo 'AI 실패 분석 건너뜀: Build 이전 단계에서 실패했습니다.'
+                    return
+                }
+                if (fileExists('ci.passed')) {
+                    echo 'AI 실패 분석 건너뜀: Build · Test 는 통과했고 이후 단계에서 실패했습니다.'
+                    return
+                }
+                try {
+                    withCredentials([
+                        string(credentialsId: 'anthropic-api-key', variable: 'ANTHROPIC_API_KEY'),
+                        string(credentialsId: 'discord-ci-webhook', variable: 'DISCORD_WEBHOOK_URL'),
+                        // Build 가 쓰는 API 주소는 콘솔과 달리 ci.log 에 가려지지 않은 채 남는다. 보내기 전에 가리도록 넘긴다.
+                        string(credentialsId: env.API_URL_CREDENTIAL, variable: 'API_URL')
+                    ]) {
+                        // 분석은 별도 python 컨테이너에서 한다 (앱 이미지에는 anthropic 이 없고, Build 가 실패하면 이미지도 없다).
+                        // 키는 -e 로 이름만 넘겨 명령줄에 값이 남지 않게 한다.
+                        sh '''#!/bin/bash
+set -u
+tail -n 200 ci.log > ci-failure.log
+cid=$(docker create \
+  -e ANTHROPIC_API_KEY -e DISCORD_WEBHOOK_URL \
+  -e API_URL -e CI_REDACT_ENV=API_URL \
+  -e JOB_NAME -e BUILD_NUMBER -e BUILD_URL -e GIT_COMMIT -e CI_BRANCH \
+  -e PIP_DISABLE_PIP_VERSION_CHECK=1 -e PIP_ROOT_USER_ACTION=ignore -e PYTHONUTF8=1 \
+  -w /ci python:3.13-slim \
+  sh -c 'pip install -q -r requirements.txt && python analyze_failure.py ci-failure.log --out analysis.json && python notify.py analysis.json')
+trap 'docker rm -f "$cid" >/dev/null' EXIT
+docker cp ci/. "$cid":/ci
+docker cp ci-failure.log "$cid":/ci/ci-failure.log
+docker start -a "$cid" || echo "AI 실패 분석을 보내지 못했습니다 (빌드 결과에는 영향 없음)"
+docker cp "$cid":/ci/analysis.json analysis.json || true
+'''
+                    }
+                    archiveArtifacts artifacts: 'analysis.json', allowEmptyArchive: true
+                } catch (err) {
+                    echo "AI 실패 분석 단계 오류 (빌드 결과에는 영향 없음): ${err}"
+                }
+            }
         }
     }
 }

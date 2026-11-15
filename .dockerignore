@@ -18,3 +18,8 @@ README.md
 docs/
 test-results
 playwright-report
+ci/
+ci.log
+ci-failure.log
+ci.passed
+analysis.json
