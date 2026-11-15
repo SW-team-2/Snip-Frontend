@@ -106,7 +106,7 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
           disabled={submitting}
           className="h-12 shrink-0 rounded-full bg-[#f5f5f6] px-5 text-sm font-bold text-[#111318] shadow-[0_3px_16px_rgba(255,255,255,0.15)] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60 sm:h-14 sm:px-8 sm:text-base"
         >
-          {submitting ? "단축 중…" : "URL 단축하기"}
+          {submitting ? "단축 중…" : "URL 단축하세기"}
         </button>
       </form>
 
