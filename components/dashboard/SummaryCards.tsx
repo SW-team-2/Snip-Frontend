@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Line, LineChart, ResponsiveContainer } from "recharts";
 
+import { THEME } from "@/lib/theme";
 import { formatChangeRate, formatNumber, formatTime } from "@/lib/utils/format";
 import type { LinkAnalytics, MetricWithTrend } from "@/types/api";
 
@@ -17,12 +18,12 @@ interface StatTileProps {
 
 function StatTile({ caption, title, value, footer, trend, trendColor }: StatTileProps) {
   return (
-    <div className="overflow-hidden rounded-xl bg-white p-6 shadow-sm dark:bg-white/5">
-      <p className="text-sm text-[#9291a5]">{caption}</p>
-      <h3 className="text-lg font-bold text-[#1e1b39] dark:text-white">{title}</h3>
+    <div className="overflow-hidden rounded-xl border border-line bg-surface p-6">
+      <p className="text-sm text-fg-subtle">{caption}</p>
+      <h3 className="text-lg font-bold text-fg">{title}</h3>
       <div className="mt-4 flex items-end justify-between">
         <div>
-          <p className="text-4xl font-bold text-[#1e1b39] dark:text-white">{formatNumber(value)}</p>
+          <p className="text-4xl font-bold text-fg">{formatNumber(value)}</p>
           {footer}
         </div>
         {trend && (
@@ -42,7 +43,7 @@ function StatTile({ caption, title, value, footer, trend, trendColor }: StatTile
 function changeColor(changeRate: number) {
   if (changeRate > 0) return "#04ce00";
   if (changeRate < 0) return "#ff718b";
-  return "#9291a5";
+  return THEME.fgMuted;
 }
 
 function ChangeRate({ metric }: { metric: MetricWithTrend }) {
@@ -52,7 +53,7 @@ function ChangeRate({ metric }: { metric: MetricWithTrend }) {
       <span>
         {formatChangeRate(metric.changeRate)} {arrow}
       </span>
-      <span className="ml-1 text-xs font-normal text-[#9291a5]">지난 주 대비</span>
+      <span className="ml-1 text-xs font-normal text-fg-subtle">지난 주 대비</span>
     </p>
   );
 }
@@ -90,11 +91,11 @@ export function SummaryCards({ summary, activeVisitorsUpdatedAt, activeVisitorsR
         value={activeVisitors.value}
         footer={
           <>
-            <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-[#2d5bff]">
-              <span className="size-2 animate-pulse rounded-full bg-[#2d5bff]" aria-hidden="true" />
+            <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-accent-hover">
+              <span className="size-2 animate-pulse rounded-full bg-accent" aria-hidden="true" />
               <span>실시간</span>
             </p>
-            <p className="mt-1 text-xs text-[#9291a5]">
+            <p className="mt-1 text-xs text-fg-subtle">
               마지막 갱신 {formatTime(activeVisitorsUpdatedAt)} · {activeVisitorsRefreshMinutes}분마다 자동 갱신
             </p>
           </>

@@ -15,6 +15,7 @@ import {
 
 import { Card } from "@/components/ui/Card";
 import { ComingSoon } from "@/components/ui/ComingSoon";
+import { THEME } from "@/lib/theme";
 
 // 아래 카드들은 analytics 응답에 아직 포함되지 않는 지표(v0.9 이후)라서 샘플 데이터 위에 Coming Soon 을 덮는다.
 
@@ -71,15 +72,15 @@ export function ComingSoonCards() {
               {deviceData.map((device, index) => (
                 <div key={device.name} className="space-y-1.5">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-[#615e83]">{device.name}</span>
-                    <span className={index === 0 ? "font-medium text-[#4a3aff]" : "text-[#615e83]"}>
+                    <span className="text-fg-muted">{device.name}</span>
+                    <span className={index === 0 ? "font-medium text-accent-hover" : "text-fg-muted"}>
                       {device.value.toLocaleString()}
                     </span>
                   </div>
-                  <div className="relative h-4 overflow-hidden rounded bg-[#f8f8ff]">
+                  <div className="relative h-4 overflow-hidden rounded bg-surface-raised">
                     <div
                       className={`absolute inset-y-0 left-0 rounded ${
-                        index === 0 ? "bg-gradient-to-r from-[#4a3aff] to-[#6d3aff]" : "bg-[#9291a5]"
+                        index === 0 ? "bg-gradient-to-r from-accent to-[#3d63f0]" : "bg-fg-subtle"
                       }`}
                       style={{ width: `${(device.value / maxDeviceValue) * 100}%` }}
                     />
@@ -92,7 +93,7 @@ export function ComingSoonCards() {
 
         <Card title="지역별 방문 통계" subtitle="국가별 접속 현황">
           <div className="flex h-[200px] items-center justify-center">
-            <p className="text-2xl font-semibold text-[#9291a5]">Coming Soon</p>
+            <p className="text-2xl font-semibold text-fg-subtle">Coming Soon</p>
           </div>
         </Card>
       </div>
@@ -114,7 +115,7 @@ export function ComingSoonCards() {
               {osData.map((os) => (
                 <div key={os.name} className="flex items-center gap-2">
                   <span className="h-3 w-3 rounded-full" style={{ backgroundColor: os.fill }}></span>
-                  <span className="text-[#615e83]">{os.name}</span>
+                  <span className="text-fg-muted">{os.name}</span>
                 </div>
               ))}
             </div>
@@ -145,14 +146,14 @@ export function ComingSoonCards() {
               <AreaChart data={activeVisitorsData}>
                 <defs>
                   <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#4a3aff" stopOpacity={0.3} />
-                    <stop offset="100%" stopColor="#4a3aff" stopOpacity={0.05} />
+                    <stop offset="0%" stopColor={THEME.accent} stopOpacity={0.3} />
+                    <stop offset="100%" stopColor={THEME.accent} stopOpacity={0.05} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e5ef" />
-                <XAxis dataKey="time" tick={{ fill: "#615e83", fontSize: 14 }} tickLine={false} axisLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={THEME.grid} />
+                <XAxis dataKey="time" tick={{ fill: THEME.fgMuted, fontSize: 14 }} tickLine={false} axisLine={false} />
                 <YAxis hide />
-                <Area type="monotone" dataKey="value" stroke="#4a3aff" strokeWidth={3} fill="url(#areaGradient)" isAnimationActive={false} />
+                <Area type="monotone" dataKey="value" stroke={THEME.accent} strokeWidth={3} fill="url(#areaGradient)" isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           </ComingSoon>
@@ -165,11 +166,11 @@ export function ComingSoonCards() {
             <div className="flex items-center gap-4 text-sm">
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[#962dff]"></span>
-                <span className="text-[#615e83]">순 방문자</span>
+                <span className="text-fg-muted">순 방문자</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[#fcb5c3]"></span>
-                <span className="text-[#615e83]">재방문자</span>
+                <span className="text-fg-muted">재방문자</span>
               </div>
             </div>
           }
@@ -177,10 +178,10 @@ export function ComingSoonCards() {
           <ComingSoon>
             <ResponsiveContainer width="100%" height={240}>
               <LineChart data={revisitData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e5ef" />
-                <XAxis dataKey="week" tick={{ fill: "#615e83", fontSize: 14 }} tickLine={false} axisLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={THEME.grid} />
+                <XAxis dataKey="week" tick={{ fill: THEME.fgMuted, fontSize: 14 }} tickLine={false} axisLine={false} />
                 <YAxis
-                  tick={{ fill: "#615e83", fontSize: 14 }}
+                  tick={{ fill: THEME.fgMuted, fontSize: 14 }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(value: number) => `${value / 1000}k`}

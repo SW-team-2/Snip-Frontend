@@ -8,7 +8,7 @@ export function ComingSoon({ children }: { children: ReactNode }) {
         {children}
       </div>
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="rounded-full bg-[#1e1b39] px-5 py-2 text-sm font-semibold text-white shadow-lg dark:bg-white dark:text-[#1e1b39]">
+        <span className="rounded-full border border-line bg-surface-raised px-5 py-2 text-sm font-semibold text-fg shadow-lg">
           Coming Soon
         </span>
       </div>
