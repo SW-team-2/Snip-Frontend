@@ -81,8 +81,12 @@ Build 는 docker build, Test 는 pytest(백엔드) 또는 Playwright E2E(프론�
 - fix_location 은 반드시 채운다. 파일 경로와 함수·상수·테스트 이름처럼 바로 찾아갈 수 있게 적는다.
   cause 에 파일 경로를 적었다면 그 경로를 fix_location 에도 적는다.
   모르면 "로그로는 알 수 없음" 이라고 적는다.
-- reproduce 는 개발자가 로컬에서 실행할 명령 한 줄이다.
-  예: python -m pytest tests/test_x.py::test_y -q
+- reproduce 는 저장소 루트에서 그대로 복사해 실행할 명령 한 줄만 적는다.
+  설명 · 주석 · 여러 명령을 넣지 않는다. 설명은 cause 에 쓴다.
+  CI 가 만든 이미지 태그(예: hjkim18/snip-backend:dev-12)는 레지스트리에 없을 수 있으니 쓰지 않고,
+  로컬에서 빌드하는 명령을 쓴다.
+  Test 실패 예: python -m pytest tests/test_x.py::test_y -q
+  Build 실패 예: docker build -t snip-local .
 - 테스트의 기대값을 바꿔 통과시키라는 제안은 하지 않는다.
 - 답은 한국어로, 주어진 JSON 형식으로만 한다."""
 
@@ -103,8 +107,17 @@ _SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"), "[REDACTED_GITHUB_TOKEN]"),
     (re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"), "[REDACTED_GITHUB_TOKEN]"),
     (re.compile(r"(?i)(authorization:\s*(?:bearer|basic|bot)\s+)\S+"), r"\1[REDACTED]"),
+    (re.compile(r"\bdckr_pat_[A-Za-z0-9_\-]{20,}"), "[REDACTED_DOCKERHUB_TOKEN]"),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED_AWS_KEY]"),
+    # 이름에 password · secret · token · api_key 가 들어간 변수의 값.
+    # POSTGRES_PASSWORD=..., SECRET_KEY=..., MY_API_TOKEN: ... 처럼
+    # 앞뒤에 다른 단어가 붙어도 가린다.
+    # 뒤에는 _로 이어지는 단어만 허용해, max_tokens=1024 같은 값은 그대로 둔다.
     (
-        re.compile(r"(?i)\b((?:password|passwd|secret|token|api[_-]?key)\s*[=:]\s*)\S+"),
+        re.compile(
+            r"(?i)(\w*(?:password|passwd|secret|token|api[_-]?key|hash_salt)(?:_\w+)?"
+            r"[\"']?\s*[=:]\s*)\S+"
+        ),
         r"\1[REDACTED]",
     ),
     (re.compile(r"://([^:/\s@]+):([^@\s/]+)@"), r"://\1:[REDACTED]@"),
@@ -237,6 +250,7 @@ def analyze(
     report["evidence"] = [str(e) for e in report.get("evidence", [])][:3]
     if not str(report.get("fix_location", "")).strip():
         report["fix_location"] = guess_location(report)
+    report["reproduce"] = clean_reproduce(report.get("reproduce", ""))
     result.report = report
     result.ok = True
     return result
@@ -250,6 +264,69 @@ def guess_location(report: dict[str, Any]) -> str:
         if match:
             return f"{match.group(1)} (원인 설명에서 추출)"
     return UNKNOWN_LOCATION
+
+
+_SHELL_PROMPT = re.compile(r"^(?:\$|>|PS [^>]*>)\s*")
+_FENCE_LANGS = {"bash", "sh", "shell", "console", "powershell", "ps1", "cmd", "text"}
+_SPLIT_BEFORE_NOTE = " \t(-—–→:;,"
+
+
+def clean_reproduce(text: Any) -> str:
+    """재현 명령을 그대로 복사해 실행할 수 있는 한 줄로 정리한다 (#54).
+
+    - 코드 블록 표시(```), 앞의 $ · > 프롬프트, 감싼 백틱을 뗀다
+    - 첫 번째 명령 줄만 남긴다
+    - 따옴표 밖의 # 주석과, 따옴표 밖에서 시작하는 한글 설명을 잘라 낸다
+      예: "pip install fastapi==0.1210.0 (존재하지 않는 버전)" -> "pip install fastapi==0.1210.0"
+    - 옵션의 값(-k 한글이름)이나 경로 안의 한글(tests/한글.py)은 명령의 일부로 둔다
+    """
+    for raw in str(text or "").replace("```", "\n").splitlines():
+        line = raw.strip().strip("`").strip()
+        if not line or line.lower() in _FENCE_LANGS or line.startswith("#"):
+            continue
+        line = _SHELL_PROMPT.sub("", line)
+        return _cut_note(line)
+    return ""
+
+
+def _cut_note(line: str) -> str:
+    quote = ""
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if quote:
+            if ch == quote:
+                quote = ""
+        elif ch in "'\"":
+            quote = ch
+        elif ch == "#" and i > 0 and line[i - 1].isspace():
+            return line[:i].rstrip()
+        elif "\uac00" <= ch <= "\ud7a3":
+            if not _is_argument(line, i):
+                return line[:i].rstrip(_SPLIT_BEFORE_NOTE + " ")
+            # 명령의 인자다. 이 단어 끝까지 건너뛴다.
+            while i + 1 < len(line) and not line[i + 1].isspace():
+                i += 1
+        i += 1
+    return line.rstrip()
+
+
+def _is_argument(line: str, i: int) -> bool:
+    """i 위치의 한글이 설명이 아니라 명령의 인자인지 본다.
+
+    - 단어 중간에서 나온 한글: tests/한글.py, --name=값 (단, "(설명" 처럼 괄호 바로 뒤는 설명)
+    - 옵션 바로 다음 단어: -k 한글이름
+    """
+    start = i
+    while start > 0 and not line[start - 1].isspace():
+        start -= 1
+    if start < i:
+        return line[i - 1] not in "([{"
+    words = line[:start].split()
+    if not words:
+        return False
+    prev = words[-1]
+    return prev.startswith("-") and prev.strip("-") != "" and "=" not in prev
 
 
 def make_client(api_key: str) -> Any:

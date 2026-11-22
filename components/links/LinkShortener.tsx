@@ -7,6 +7,7 @@ import { NicknameForm } from "@/components/user/NicknameForm";
 import { VisitorTypeNotice } from "@/components/user/VisitorTypeNotice";
 import { createLink, getErrorMessage } from "@/lib/api";
 import { useUser, type StoredUser } from "@/lib/user/useUser";
+import { copyText } from "@/lib/utils/clipboard";
 import type { Link as ShortLink } from "@/types/api";
 
 const URL_MAX_LENGTH = 2048;
@@ -65,7 +66,7 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
   const handleCopy = async () => {
     if (!created) return;
     try {
-      await navigator.clipboard.writeText(created.shortUrl);
+      await copyText(created.shortUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -76,7 +77,7 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
   return (
     <>
       <VisitorTypeNotice className="mb-1 text-base font-semibold text-[#d6dae2]" />
-      <p className="text-sm text-[#8e95a3]">
+      <p className="text-sm text-fg-muted">
         <span className="font-semibold text-[#d6dae2]">{user.name}</span> 님으로 이용 중 ·{" "}
         <button type="button" onClick={onChangeUser} className="underline underline-offset-4 transition hover:text-white">
           닉네임 변경
@@ -111,7 +112,7 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
       </form>
 
       {error && (
-        <p role="alert" className="mt-3 text-sm text-[#ff8fa3]">
+        <p role="alert" className="mt-3 text-sm text-danger">
           {error}
         </p>
       )}
@@ -126,23 +127,23 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
               href={created.shortUrl}
               target="_blank"
               rel="noreferrer"
-              className="block truncate text-xl font-semibold tracking-tight text-[#f0f2f6] hover:underline"
+              className="block truncate text-xl font-semibold tracking-tight text-fg hover:underline"
             >
               {created.shortUrl}
             </a>
-            <p className="mt-0.5 truncate text-sm text-[#9da3af]">{created.originalUrl}</p>
+            <p className="mt-0.5 truncate text-sm text-fg-muted">{created.originalUrl}</p>
           </div>
           <div className="flex shrink-0 gap-2">
             <button
               type="button"
               onClick={handleCopy}
-              className="rounded-full border border-white/20 px-4 py-2 text-sm font-semibold text-[#f0f2f6] transition hover:bg-white/10"
+              className="rounded-full border border-white/20 px-4 py-2 text-sm font-semibold text-fg transition hover:bg-white/10"
             >
               {copied ? "복사됨" : "복사"}
             </button>
             <Link
               href={`/dashboard?linkId=${created.id}`}
-              className="rounded-full bg-[#5f82ff] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#7493ff]"
+              className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
               대시보드에서 보기
             </Link>

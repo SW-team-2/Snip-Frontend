@@ -39,8 +39,8 @@ function NicknameGate() {
   return (
     <div className="flex min-h-[70vh] items-center justify-center px-4">
       <Card className="w-full max-w-md p-8">
-        <h1 className="text-xl font-bold text-[#1e1b39] dark:text-white">대시보드를 보려면 닉네임을 입력하세요</h1>
-        <p className="mb-5 mt-1 text-sm text-[#9291a5]">링크를 만들 때 사용한 닉네임을 입력하면 내 링크의 통계를 볼 수 있어요.</p>
+        <h1 className="text-xl font-bold text-fg">대시보드를 보려면 닉네임을 입력하세요</h1>
+        <p className="mb-5 mt-1 text-sm text-fg-muted">링크를 만들 때 사용한 닉네임을 입력하면 내 링크의 통계를 볼 수 있어요.</p>
         <NicknameForm variant="card" />
       </Card>
     </div>
@@ -186,14 +186,14 @@ function Dashboard({ user }: { user: StoredUser }) {
       <div className="-mb-2 flex flex-wrap items-end justify-between gap-4">
         {/* 선택한 링크 길이에 따라 셀렉트·삭제 버튼 위치가 흔들리지 않도록 남는 너비를 차지한다. */}
         <div className="min-w-0 flex-1">
-          <h1 className="mb-4 text-2xl font-bold text-[#1e1b39] dark:text-white">분석하려는 링크를 선택하세요.</h1>
+          <h1 className="mb-4 text-2xl font-bold text-fg">분석하려는 링크를 선택하세요.</h1>
           {links && links.length > 0 && (
             <div className="flex w-full max-w-xl items-center gap-2">
               <select
                 value={selectedLink ? String(selectedLink.id) : ""}
                 onChange={(event) => handleSelectLink(event.target.value)}
                 aria-label="분석할 링크"
-                className="min-w-0 flex-1 truncate rounded-lg border border-black/10 bg-white px-4 py-3 text-sm text-[#1e1b39] shadow-sm focus:border-[#4a3aff] focus:outline-none focus:ring-2 focus:ring-[#4a3aff]/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+                className="min-w-0 flex-1 truncate rounded-lg border border-line bg-surface px-4 py-3 text-sm text-fg focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
               >
                 <option value="" disabled>
                   링크를 선택하세요
@@ -209,7 +209,7 @@ function Dashboard({ user }: { user: StoredUser }) {
                 onClick={handleDeleteLink}
                 disabled={!selectedLink || deleting}
                 aria-label="선택한 링크 삭제"
-                className="shrink-0 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm font-medium text-red-600 shadow-sm hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-400/30 dark:bg-white/5 dark:text-red-400 dark:hover:bg-red-400/10"
+                className="shrink-0 rounded-lg border border-danger/30 bg-surface px-4 py-3 text-sm font-medium text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {deleting ? "삭제 중…" : "삭제"}
               </button>
@@ -218,17 +218,17 @@ function Dashboard({ user }: { user: StoredUser }) {
           {deleteMessage && (
             <p
               role={deleteMessage.tone === "error" ? "alert" : "status"}
-              className={`mt-2 text-sm ${deleteMessage.tone === "error" ? "text-red-600 dark:text-red-400" : "text-[#615e83] dark:text-white/70"}`}
+              className={`mt-2 text-sm ${deleteMessage.tone === "error" ? "text-danger" : "text-fg-muted"}`}
             >
               {deleteMessage.text}
             </p>
           )}
         </div>
         <div className="text-right">
-          <VisitorTypeNotice className="mb-1 text-sm font-semibold text-[#4a3aff] dark:text-[#a59dff]" />
-          <p className="text-sm text-[#9291a5]">
-            <span className="font-semibold text-[#1e1b39] dark:text-white">{user.name}</span> 님 ·{" "}
-            <button type="button" onClick={clearUser} className="underline underline-offset-4 hover:text-[#1e1b39] dark:hover:text-white">
+          <VisitorTypeNotice className="mb-1 text-sm font-semibold text-accent-hover" />
+          <p className="text-sm text-fg-muted">
+            <span className="font-semibold text-fg">{user.name}</span> 님 ·{" "}
+            <button type="button" onClick={clearUser} className="underline underline-offset-4 hover:text-fg">
               닉네임 변경
             </button>
           </p>
@@ -243,7 +243,7 @@ function Dashboard({ user }: { user: StoredUser }) {
         <StatusCard
           message="아직 만든 링크가 없어요. 단축 URL을 만들면 여기서 통계를 볼 수 있어요."
           action={
-            <Link href="/links" className="rounded-lg bg-[#4a3aff] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3a2bef]">
+            <Link href="/links" className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover">
               단축 URL 만들기
             </Link>
           }
@@ -291,7 +291,7 @@ function StatusCard({ message, action }: { message: string; action?: ReactNode }
   return (
     <Card>
       <div className="flex flex-col items-center gap-4 py-10 text-center">
-        <p className="text-sm text-[#615e83] dark:text-white/70">{message}</p>
+        <p className="text-sm text-fg-muted">{message}</p>
         {action}
       </div>
     </Card>
@@ -303,7 +303,7 @@ function RetryButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="rounded-lg border border-black/10 px-4 py-2 text-sm font-medium text-[#1e1b39] hover:bg-black/5 dark:border-white/20 dark:text-white dark:hover:bg-white/10"
+      className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-fg hover:bg-white/5"
     >
       다시 시도
     </button>
@@ -315,10 +315,10 @@ function AnalyticsSkeleton() {
     <div aria-busy="true" aria-label="통계를 불러오는 중" className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[0, 1, 2].map((index) => (
-          <div key={index} className="h-40 animate-pulse rounded-xl bg-white shadow-sm dark:bg-white/5" />
+          <div key={index} className="h-40 animate-pulse rounded-xl border border-line bg-surface" />
         ))}
       </div>
-      <div className="h-[420px] animate-pulse rounded-xl bg-white shadow-sm dark:bg-white/5" />
+      <div className="h-[420px] animate-pulse rounded-xl border border-line bg-surface" />
     </div>
   );
 }
