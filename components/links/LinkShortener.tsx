@@ -7,6 +7,7 @@ import { NicknameForm } from "@/components/user/NicknameForm";
 import { VisitorTypeNotice } from "@/components/user/VisitorTypeNotice";
 import { createLink, getErrorMessage } from "@/lib/api";
 import { useUser, type StoredUser } from "@/lib/user/useUser";
+import { copyText } from "@/lib/utils/clipboard";
 import type { Link as ShortLink } from "@/types/api";
 
 const URL_MAX_LENGTH = 2048;
@@ -65,7 +66,7 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
   const handleCopy = async () => {
     if (!created) return;
     try {
-      await navigator.clipboard.writeText(created.shortUrl);
+      await copyText(created.shortUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
