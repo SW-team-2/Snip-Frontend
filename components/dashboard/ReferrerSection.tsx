@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 
 import { Card } from "@/components/ui/Card";
 import { toReferrerChartRows } from "@/lib/api/adapters";
+import { THEME } from "@/lib/theme";
 import { formatCompact, formatDate, formatNumber, formatPercentage } from "@/lib/utils/format";
 import type { LinkAnalytics } from "@/types/api";
 
@@ -12,10 +13,10 @@ const PALETTE = ["#93aafd", "#e0c6fd", "#4a3aff", "#962dff", "#2d5bff", "#c893fd
 const OTHERS_COLOR = "#c3c3cf";
 
 const tooltipStyle = {
-  backgroundColor: "#1e1b39",
-  border: "none",
+  backgroundColor: THEME.surfaceRaised,
+  border: `1px solid ${THEME.line}`,
   borderRadius: "12px",
-  color: "white",
+  color: THEME.fg,
   padding: "12px 16px",
   fontSize: "14px",
   fontWeight: "600",
@@ -49,24 +50,25 @@ export function ReferrerSection({ referrers }: { referrers: LinkAnalytics["refer
   return (
     <Card title="유입 경로 분석" subtitle={`최근 ${days}일 · ${formatDate(from)} ~ ${formatDate(to)}`}>
       {categories.length === 0 ? (
-        <div className="flex h-[200px] items-center justify-center text-sm text-[#9291a5]">아직 유입 데이터가 없어요.</div>
+        <div className="flex h-[200px] items-center justify-center text-sm text-fg-muted">아직 유입 데이터가 없어요.</div>
       ) : (
         <div className="flex items-start gap-4">
           <div className="flex-1">
             <ResponsiveContainer width="100%" height={350}>
               <BarChart data={rows}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e5ef" vertical={false} />
-                <XAxis dataKey="label" tick={{ fill: "#615e83", fontSize: 14 }} tickLine={false} axisLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={THEME.grid} vertical={false} />
+                <XAxis dataKey="label" tick={{ fill: THEME.fgMuted, fontSize: 14 }} tickLine={false} axisLine={false} />
                 <YAxis
-                  tick={{ fill: "#615e83", fontSize: 14 }}
+                  tick={{ fill: THEME.fgMuted, fontSize: 14 }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(value: number) => formatCompact(value)}
                 />
                 <Tooltip
+                  cursor={{ fill: THEME.accentSoft }}
                   contentStyle={tooltipStyle}
-                  labelStyle={{ color: "white" }}
-                  itemStyle={{ color: "white" }}
+                  labelStyle={{ color: THEME.fg }}
+                  itemStyle={{ color: THEME.fg }}
                   labelFormatter={(label, payload) => {
                     const date = payload?.[0]?.payload?.date;
                     return date ? `${label} (${formatDate(date)})` : label;
@@ -87,13 +89,13 @@ export function ReferrerSection({ referrers }: { referrers: LinkAnalytics["refer
               onClick={() => setSelected(new Set(categories.map((c) => c.name)))}
               className={`flex items-center gap-2 text-left text-sm transition-all ${
                 allSelected
-                  ? "rounded-full border border-[#4a3aff] bg-[#f2f1ff] px-4 py-2 text-[#4a3aff]"
-                  : "px-2 py-1 text-[#1e1b39] hover:opacity-70 dark:text-white"
+                  ? "rounded-full border border-accent bg-accent/15 px-4 py-2 text-accent-hover"
+                  : "px-2 py-1 text-fg hover:opacity-70"
               }`}
             >
               <span
-                className={`h-3 w-3 rounded-full border-2 border-[#4a3aff] transition-colors ${
-                  allSelected ? "bg-[#4a3aff]" : "bg-transparent"
+                className={`h-3 w-3 rounded-full border-2 border-accent transition-colors ${
+                  allSelected ? "bg-accent" : "bg-transparent"
                 }`}
               ></span>
               <span>전체 카테고리</span>
@@ -126,8 +128,8 @@ export function ReferrerSection({ referrers }: { referrers: LinkAnalytics["refer
                       backgroundColor: selected.has(category.name) ? category.color : "transparent",
                     }}
                   ></span>
-                  <span className={isOnlySelected ? "" : "text-[#1e1b39] dark:text-white"}>{category.name}</span>
-                  <span className={`ml-auto ${isOnlySelected ? "opacity-70" : "text-[#9291a5]"}`}>
+                  <span className={isOnlySelected ? "" : "text-fg"}>{category.name}</span>
+                  <span className={`ml-auto ${isOnlySelected ? "opacity-70" : "text-fg-subtle"}`}>
                     - {formatPercentage(category.percentage)}
                   </span>
                 </button>
