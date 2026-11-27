@@ -6,7 +6,7 @@
 //   demo/* → 시연(demo): Build · Test 까지만 실행 (Push · Deploy 없음). 일부러 실패시키는 시연용이며 main 에 머지하지 않는다.
 // 브라우저가 호출할 백엔드 주소는 Jenkins Credentials(Secret text)에서 주입 (레포에 서버 주소를 남기지 않음)
 def TARGETS = [
-    'deploy': [name: 'prod', port: '5002', container: 'snip-web',     apiUrlCredential: 'snip-api-url-prod', runtime: 'docker'],
+    'deploy': [name: 'prod', port: '5002', container: 'snip-web',     apiUrlCredential: 'snip-api-url-prod', runtime: 'k8s'   ],
     'main'  : [name: 'dev',  port: '5004', container: 'snip-dev-web', apiUrlCredential: 'snip-api-url-dev',  runtime: 'k8s'],
 ]
 def DEMO_TARGET = [name: 'demo', port: '0', container: 'none', apiUrlCredential: 'snip-api-url-dev', runtime: 'none']
