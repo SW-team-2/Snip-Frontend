@@ -1,13 +1,15 @@
 // 브랜치별 배포 대상 (백엔드 레포의 Jenkinsfile 과 같은 구조)
 //   deploy → 운영(prod): 포트 5002, 컨테이너 snip-web,     API 는 운영 백엔드(:5001)
-//   main   → 개발(dev):  포트 5004, 컨테이너 snip-dev-web, API 는 개발 백엔드(:5003)
+//   main   → 개발(dev):  포트 5004, k8s snip-dev/deploy/snip-web, API 는 개발 백엔드(:5003)
+//   runtime: 'docker' 는 docker run, 'k8s' 는 쿠버네티스 Deployment 의 이미지를 바꾼다
+//            (매니페스트: Snip-Backend 레포 ops/k8s/app)
 //   demo/* → 시연(demo): Build · Test 까지만 실행 (Push · Deploy 없음). 일부러 실패시키는 시연용이며 main 에 머지하지 않는다.
 // 브라우저가 호출할 백엔드 주소는 Jenkins Credentials(Secret text)에서 주입 (레포에 서버 주소를 남기지 않음)
 def TARGETS = [
-    'deploy': [name: 'prod', port: '5002', container: 'snip-web',     apiUrlCredential: 'snip-api-url-prod'],
-    'main'  : [name: 'dev',  port: '5004', container: 'snip-dev-web', apiUrlCredential: 'snip-api-url-dev'],
+    'deploy': [name: 'prod', port: '5002', container: 'snip-web',     apiUrlCredential: 'snip-api-url-prod', runtime: 'docker'],
+    'main'  : [name: 'dev',  port: '5004', container: 'snip-dev-web', apiUrlCredential: 'snip-api-url-dev',  runtime: 'k8s'],
 ]
-def DEMO_TARGET = [name: 'demo', port: '0', container: 'none', apiUrlCredential: 'snip-api-url-dev']
+def DEMO_TARGET = [name: 'demo', port: '0', container: 'none', apiUrlCredential: 'snip-api-url-dev', runtime: 'none']
 
 pipeline {
     agent any
@@ -48,6 +50,8 @@ pipeline {
                     env.DEPLOY_PORT           = t.port
                     env.DEPLOY_CONTAINER      = t.container
                     env.API_URL_CREDENTIAL    = t.apiUrlCredential
+                    env.DEPLOY_RUNTIME        = t.runtime
+                    env.K8S_NAMESPACE         = "snip-${t.name}"
                     env.IMAGE_TAG             = "${t.name}-${env.BUILD_NUMBER}"
                     currentBuild.displayName = "#${env.BUILD_NUMBER} ${t.name} (${branch})"
                     echo "배포 대상: ${t.name} → 팀 서버 포트 ${t.port}, 컨테이너 ${t.container}"
@@ -145,9 +149,23 @@ touch ci.passed
                         sh '''
 set -eu
 # 원격 스크립트는 stdin 으로 전달되므로 전체를 { } 로 감싼다 (백엔드 Jenkinsfile 참고).
-ssh "$REMOTE" "IMAGE='${IMAGE_NAME}:${IMAGE_TAG}' CONTAINER='${DEPLOY_CONTAINER}' PORT='${DEPLOY_PORT}' bash -se" <<'ENDSSH'
+ssh "$REMOTE" "IMAGE='${IMAGE_NAME}:${IMAGE_TAG}' CONTAINER='${DEPLOY_CONTAINER}' PORT='${DEPLOY_PORT}' RUNTIME='${DEPLOY_RUNTIME}' NS='${K8S_NAMESPACE}' bash -se" <<'ENDSSH'
 {
 set -euo pipefail
+
+if [ "$RUNTIME" = k8s ]; then
+  # 롤링 업데이트(maxUnavailable 0): readinessProbe(GET /) 가 통과해야 기존 Pod 가 내려간다.
+  kubectl -n "$NS" set image deploy/snip-web snip-web="$IMAGE"
+  if kubectl -n "$NS" rollout status deploy/snip-web --timeout=180s; then
+    kubectl -n "$NS" get pods -l app.kubernetes.io/name=snip-web
+    exit 0
+  fi
+  echo "롤아웃 실패. 이전 ReplicaSet 으로 되돌립니다 (기존 Pod 는 계속 서비스 중)."
+  kubectl -n "$NS" logs deploy/snip-web --tail 50 || true
+  kubectl -n "$NS" rollout undo deploy/snip-web
+  kubectl -n "$NS" rollout status deploy/snip-web --timeout=120s || true
+  exit 1
+fi
 
 docker pull "$IMAGE"
 docker rm -f "$CONTAINER" 2>/dev/null || true
