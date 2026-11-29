@@ -4,6 +4,7 @@
 import { createApiError } from "@/lib/api/client";
 import type {
   CreateLinkRequest,
+  DistributionCategory,
   Link,
   LinkAnalytics,
   LinkList,
@@ -16,6 +17,8 @@ import type {
 const SHORT_BASE_URL = "https://snip.example.com";
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const REFERRER_NAMES = ["Instagram", "Google", "Naver", "Direct", "Others"];
+const DEVICE_NAMES = ["Mobile", "Desktop", "Tablet", "Others"];
+const BROWSER_NAMES = ["Chrome", "Safari", "Edge", "Firefox", "Others"];
 
 const users = new Map<string, User>();
 const linksByUser = new Map<number, Link[]>();
@@ -35,6 +38,19 @@ function seededRandom(seed: number) {
     r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
     return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+// 이름별 비율(합계 100)을 큰 순서로 만든다. 반올림 오차는 가장 큰 항목에서 보정한다.
+function makeDistribution(names: string[], random: () => number): DistributionCategory[] {
+  const weights = names.map(() => 0.2 + random());
+  const total = weights.reduce((acc, weight) => acc + weight, 0);
+  const items = names.map((name, index) => ({ name, percentage: Math.round((weights[index] / total) * 1000) / 10 }));
+
+  const gap = Math.round((100 - items.reduce((acc, item) => acc + item.percentage, 0)) * 10) / 10;
+  const largest = items.reduce((max, item) => (item.percentage > max.percentage ? item : max), items[0]);
+  largest.percentage = Math.round((largest.percentage + gap) * 10) / 10;
+
+  return items.sort((a, b) => b.percentage - a.percentage);
 }
 
 function randomCode(): string {
@@ -175,5 +191,8 @@ export async function getLinkAnalytics(userId: number, linkId: number, granulari
       granularity,
       series: visitTimeLabels.map((label) => ({ label, value: Math.round((scale / visitTimeLabels.length) * (0.3 + random())) })),
     },
+    // 기존 값이 바뀌지 않도록 마지막에 만든다.
+    devices: { categories: makeDistribution(DEVICE_NAMES, random) },
+    browsers: { categories: makeDistribution(BROWSER_NAMES, random) },
   });
 }

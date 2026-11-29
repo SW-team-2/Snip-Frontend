@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 
-import { ComingSoonCards } from "@/components/dashboard/ComingSoonCards";
+import { DeviceBrowserSection } from "@/components/dashboard/DeviceBrowserSection";
 import { ReferrerSection } from "@/components/dashboard/ReferrerSection";
 import { SummaryCards } from "@/components/dashboard/SummaryCards";
 import { VisitTimeSection } from "@/components/dashboard/VisitTimeSection";
@@ -304,14 +304,13 @@ function Dashboard({ user }: { user: StoredUser }) {
                 onGranularityChange={setGranularity}
                 loading={isLoading}
               />
+              <DeviceBrowserSection devices={analytics.devices} browsers={analytics.browsers} />
             </>
           ) : (
             isValidLinkId && <AnalyticsSkeleton />
           )}
         </>
       )}
-
-      {links && links.length > 0 && <ComingSoonCards />}
     </div>
   );
 }
