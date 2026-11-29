@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 
+import { AiSummarySection } from "@/components/dashboard/AiSummarySection";
 import { DeviceBrowserSection } from "@/components/dashboard/DeviceBrowserSection";
 import { ReferrerSection } from "@/components/dashboard/ReferrerSection";
 import { SummaryCards } from "@/components/dashboard/SummaryCards";
@@ -305,6 +306,7 @@ function Dashboard({ user }: { user: StoredUser }) {
                 loading={isLoading}
               />
               <DeviceBrowserSection devices={analytics.devices} browsers={analytics.browsers} />
+              <AiSummarySection key={analytics.link.id} userId={user.id} linkId={analytics.link.id} />
             </>
           ) : (
             isValidLinkId && <AnalyticsSkeleton />

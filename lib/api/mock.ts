@@ -9,6 +9,7 @@ import type {
   LinkAnalytics,
   LinkList,
   LinkListParams,
+  LinkSummary,
   RegisterUserResult,
   User,
   VisitTimeGranularity,
@@ -195,4 +196,23 @@ export async function getLinkAnalytics(userId: number, linkId: number, granulari
     devices: { categories: makeDistribution(DEVICE_NAMES, random) },
     browsers: { categories: makeDistribution(BROWSER_NAMES, random) },
   });
+}
+
+export async function createLinkSummary(userId: number, linkId: number): Promise<LinkSummary> {
+  requireUser(userId);
+  const link = getUserLinks(userId).find((item) => item.id === linkId);
+  if (!link) throw createApiError(404, "LINK_NOT_FOUND");
+
+  // 실제 서버처럼 몇 초 걸리는 것을 흉내 낸다.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  return {
+    summary: [
+      "- 이번 주 클릭이 지난주 같은 기간보다 늘었어요.",
+      "- 유입은 Instagram 비중이 가장 커요.",
+      "- 모바일 접속이 가장 많아요. 모바일 화면을 먼저 점검해 보세요.",
+      "- 클릭은 저녁 시간대에 몰려 있어요.",
+      "제안: 저녁 시간대에 Instagram 으로 한 번 더 공유해 보세요.",
+    ].join("\n"),
+    generatedAt: new Date().toISOString(),
+  };
 }

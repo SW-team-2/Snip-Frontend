@@ -112,3 +112,9 @@ export interface LinkAnalytics {
   devices?: { categories: DistributionCategory[] };
   browsers?: { categories: DistributionCategory[] };
 }
+
+// POST /api/links/{linkId}/summary
+export interface LinkSummary {
+  summary: string;
+  generatedAt: string;
+}
