@@ -13,6 +13,7 @@ import { NicknameForm } from "@/components/user/NicknameForm";
 import { VisitorTypeNotice } from "@/components/user/VisitorTypeNotice";
 import { deleteLink, getErrorMessage, getLinkAnalytics, isApiError, listAllLinks } from "@/lib/api";
 import { useUser, type StoredUser } from "@/lib/user/useUser";
+import { copyText } from "@/lib/utils/clipboard";
 import type { Link as ShortLink, LinkAnalytics, VisitTimeGranularity } from "@/types/api";
 
 // 팀 합의: 실시간 활성 방문자만 5분마다 자동 갱신한다. 나머지 통계는 링크·토글을 바꿀 때만 다시 불러온다.
@@ -73,6 +74,7 @@ function Dashboard({ user }: { user: StoredUser }) {
   const [activeVisitorsUpdate, setActiveVisitorsUpdate] = useState<ActiveVisitorsUpdate | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteMessage, setDeleteMessage] = useState<DeleteMessage | null>(null);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
 
   const links = linksState && "items" in linksState ? linksState.items : null;
   const selectedLinkId = linkIdParam !== null ? Number(linkIdParam) : (links?.[0]?.id ?? null);
@@ -131,6 +133,13 @@ function Dashboard({ user }: { user: StoredUser }) {
     };
   }, [user.id, selectedLinkId, isValidLinkId, granularity, analyticsRetry]);
 
+  // "복사됨" 표시는 2초 뒤 원래 문구로 돌아간다.
+  useEffect(() => {
+    if (copyState === "idle") return;
+    const timer = window.setTimeout(() => setCopyState("idle"), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copyState]);
+
   const currentResult = analyticsResult?.key === requestKey ? analyticsResult : null;
   const analyticsError = currentResult && "error" in currentResult ? currentResult.error : null;
   const analytics = lastAnalytics && lastAnalytics.link.id === selectedLinkId ? lastAnalytics : null;
@@ -146,7 +155,18 @@ function Dashboard({ user }: { user: StoredUser }) {
 
   const handleSelectLink = (linkId: string) => {
     setDeleteMessage(null);
+    setCopyState("idle");
     router.replace(`/dashboard?linkId=${linkId}`, { scroll: false });
+  };
+
+  const handleCopyLink = async () => {
+    if (!selectedLink) return;
+    try {
+      await copyText(selectedLink.shortUrl);
+      setCopyState("copied");
+    } catch {
+      setCopyState("failed");
+    }
   };
 
   const handleDeleteLink = async () => {
@@ -184,7 +204,7 @@ function Dashboard({ user }: { user: StoredUser }) {
   return (
     <div className="flex flex-col gap-4 px-20 py-6">
       <div className="-mb-2 flex flex-wrap items-end justify-between gap-4">
-        {/* 선택한 링크 길이에 따라 셀렉트·삭제 버튼 위치가 흔들리지 않도록 남는 너비를 차지한다. */}
+        {/* 선택한 링크 길이에 따라 셀렉트·복사·삭제 버튼 위치가 흔들리지 않도록 남는 너비를 차지한다. */}
         <div className="min-w-0 flex-1">
           <h1 className="mb-4 text-2xl font-bold text-fg">분석하려는 링크를 선택하세요.</h1>
           {links && links.length > 0 && (
@@ -204,6 +224,15 @@ function Dashboard({ user }: { user: StoredUser }) {
                   </option>
                 ))}
               </select>
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                disabled={!selectedLink}
+                aria-label="선택한 링크의 단축 주소 복사"
+                className="shrink-0 rounded-lg border border-line bg-surface px-4 py-3 text-sm font-medium text-fg hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {copyState === "copied" ? "복사됨" : copyState === "failed" ? "복사 실패" : "복사"}
+              </button>
               <button
                 type="button"
                 onClick={handleDeleteLink}
