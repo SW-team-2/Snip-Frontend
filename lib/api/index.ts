@@ -7,6 +7,7 @@ import type {
   LinkList,
   LinkListParams,
   LinkSort,
+  LinkSummary,
   RegisterUserResult,
   User,
   VisitTimeGranularity,
@@ -61,4 +62,10 @@ export function getLinkAnalytics(userId: number, linkId: number, visitTimeGranul
     userId,
     query: { visitTimeGranularity },
   });
+}
+
+// 요약은 서버가 Claude 를 부르는 동안 몇 초 걸릴 수 있다. 같은 링크는 서버가 30분 캐시한다.
+export function createLinkSummary(userId: number, linkId: number): Promise<LinkSummary> {
+  if (USE_MOCK) return mock.createLinkSummary(userId, linkId);
+  return apiFetch<LinkSummary>(`/api/links/${linkId}/summary`, { method: "POST", userId });
 }
