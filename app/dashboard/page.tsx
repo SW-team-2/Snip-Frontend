@@ -4,15 +4,17 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 
-import { ComingSoonCards } from "@/components/dashboard/ComingSoonCards";
+import { AiSummarySection } from "@/components/dashboard/AiSummarySection";
+import { DeviceBrowserSection } from "@/components/dashboard/DeviceBrowserSection";
 import { ReferrerSection } from "@/components/dashboard/ReferrerSection";
 import { SummaryCards } from "@/components/dashboard/SummaryCards";
 import { VisitTimeSection } from "@/components/dashboard/VisitTimeSection";
 import { Card } from "@/components/ui/Card";
 import { NicknameForm } from "@/components/user/NicknameForm";
 import { VisitorTypeNotice } from "@/components/user/VisitorTypeNotice";
-import { getErrorMessage, getLinkAnalytics, isApiError, listLinks } from "@/lib/api";
+import { deleteLink, getErrorMessage, getLinkAnalytics, isApiError, listAllLinks } from "@/lib/api";
 import { useUser, type StoredUser } from "@/lib/user/useUser";
+import { copyText } from "@/lib/utils/clipboard";
 import type { Link as ShortLink, LinkAnalytics, VisitTimeGranularity } from "@/types/api";
 
 // 팀 합의: 실시간 활성 방문자만 5분마다 자동 갱신한다. 나머지 통계는 링크·토글을 바꿀 때만 다시 불러온다.
@@ -39,8 +41,8 @@ function NicknameGate() {
   return (
     <div className="flex min-h-[70vh] items-center justify-center px-4">
       <Card className="w-full max-w-md p-8">
-        <h1 className="text-xl font-bold text-[#1e1b39] dark:text-white">대시보드를 보려면 닉네임을 입력하세요</h1>
-        <p className="mb-5 mt-1 text-sm text-[#9291a5]">링크를 만들 때 사용한 닉네임을 입력하면 내 링크의 통계를 볼 수 있어요.</p>
+        <h1 className="text-xl font-bold text-fg">대시보드를 보려면 닉네임을 입력하세요</h1>
+        <p className="mb-5 mt-1 text-sm text-fg-muted">링크를 만들 때 사용한 닉네임을 입력하면 내 링크의 통계를 볼 수 있어요.</p>
         <NicknameForm variant="card" />
       </Card>
     </div>
@@ -55,6 +57,7 @@ function linkLabel(link: ShortLink) {
 type LinksState = { items: ShortLink[] } | { error: string };
 type AnalyticsResult = { key: string; data: LinkAnalytics } | { key: string; error: unknown };
 type ActiveVisitorsUpdate = { linkId: number; activeVisitors: LinkAnalytics["summary"]["activeVisitors"]; generatedAt: string };
+type DeleteMessage = { tone: "info" | "error"; text: string };
 
 function Dashboard({ user }: { user: StoredUser }) {
   const { clearUser } = useUser();
@@ -70,17 +73,21 @@ function Dashboard({ user }: { user: StoredUser }) {
   // 시간별/일별 토글로 다시 불러오는 동안 같은 링크의 이전 데이터를 계속 보여 주기 위해 보관한다.
   const [lastAnalytics, setLastAnalytics] = useState<LinkAnalytics | null>(null);
   const [activeVisitorsUpdate, setActiveVisitorsUpdate] = useState<ActiveVisitorsUpdate | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteMessage, setDeleteMessage] = useState<DeleteMessage | null>(null);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
 
   const links = linksState && "items" in linksState ? linksState.items : null;
   const selectedLinkId = linkIdParam !== null ? Number(linkIdParam) : (links?.[0]?.id ?? null);
+  const selectedLink = links?.find((link) => link.id === selectedLinkId) ?? null;
   const isValidLinkId = selectedLinkId !== null && Number.isInteger(selectedLinkId) && selectedLinkId > 0;
   const requestKey = `${selectedLinkId}:${granularity}:${analyticsRetry}`;
 
   useEffect(() => {
     let cancelled = false;
-    listLinks(user.id, { page: 1, pageSize: 100, sort: "createdAtDesc" })
-      .then((result) => {
-        if (!cancelled) setLinksState({ items: result.items });
+    listAllLinks(user.id, "createdAtDesc")
+      .then((items) => {
+        if (!cancelled) setLinksState({ items });
       })
       .catch((error) => {
         if (!cancelled) setLinksState({ error: getErrorMessage(error) });
@@ -127,6 +134,13 @@ function Dashboard({ user }: { user: StoredUser }) {
     };
   }, [user.id, selectedLinkId, isValidLinkId, granularity, analyticsRetry]);
 
+  // "복사됨" 표시는 2초 뒤 원래 문구로 돌아간다.
+  useEffect(() => {
+    if (copyState === "idle") return;
+    const timer = window.setTimeout(() => setCopyState("idle"), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copyState]);
+
   const currentResult = analyticsResult?.key === requestKey ? analyticsResult : null;
   const analyticsError = currentResult && "error" in currentResult ? currentResult.error : null;
   const analytics = lastAnalytics && lastAnalytics.link.id === selectedLinkId ? lastAnalytics : null;
@@ -141,37 +155,110 @@ function Dashboard({ user }: { user: StoredUser }) {
   const isNotFound = !isValidLinkId ? linkIdParam !== null : isApiError(analyticsError) && analyticsError.status === 404;
 
   const handleSelectLink = (linkId: string) => {
+    setDeleteMessage(null);
+    setCopyState("idle");
     router.replace(`/dashboard?linkId=${linkId}`, { scroll: false });
+  };
+
+  const handleCopyLink = async () => {
+    if (!selectedLink) return;
+    try {
+      await copyText(selectedLink.shortUrl);
+      setCopyState("copied");
+    } catch {
+      setCopyState("failed");
+    }
+  };
+
+  const handleDeleteLink = async () => {
+    if (!selectedLink || deleting) return;
+    const shortUrl = selectedLink.shortUrl.replace(/^https?:\/\//, "");
+    const confirmed = window.confirm(
+      `${shortUrl} 링크를 삭제할까요?\n삭제하면 목록과 통계에서 사라지고, 단축 주소로도 접속할 수 없어요.`,
+    );
+    if (!confirmed) return;
+
+    setDeleting(true);
+    setDeleteMessage(null);
+    try {
+      await deleteLink(user.id, selectedLink.id);
+      setDeleteMessage({ tone: "info", text: `${shortUrl} 링크를 삭제했어요.` });
+    } catch (error) {
+      if (!(isApiError(error) && error.status === 404)) {
+        setDeleteMessage({ tone: "error", text: getErrorMessage(error) });
+        setDeleting(false);
+        return;
+      }
+      // 이미 삭제됐거나 내 링크가 아니면 목록에 남아 있으면 안 되므로, 삭제 성공처럼 정리하고 목록을 새로 받는다.
+      setDeleteMessage({ tone: "error", text: "링크를 찾을 수 없어요. 링크 목록을 새로 불러왔어요." });
+      setLinksRetry((n) => n + 1);
+    }
+
+    // 목록에서 빼고 linkId 를 비우면, 남은 링크 중 가장 최근 링크가 자동으로 선택된다.
+    setLinksState((prev) =>
+      prev && "items" in prev ? { items: prev.items.filter((link) => link.id !== selectedLink.id) } : prev,
+    );
+    setDeleting(false);
+    router.replace("/dashboard", { scroll: false });
   };
 
   return (
     <div className="flex flex-col gap-4 px-20 py-6">
       <div className="-mb-2 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="mb-4 text-2xl font-bold text-[#1e1b39] dark:text-white">분석하려는 링크를 선택하세요.</h1>
+        {/* 선택한 링크 길이에 따라 셀렉트·복사·삭제 버튼 위치가 흔들리지 않도록 남는 너비를 차지한다. */}
+        <div className="min-w-0 flex-1">
+          <h1 className="mb-4 text-2xl font-bold text-fg">분석하려는 링크를 선택하세요.</h1>
           {links && links.length > 0 && (
-            <select
-              value={links.some((link) => link.id === selectedLinkId) ? String(selectedLinkId) : ""}
-              onChange={(event) => handleSelectLink(event.target.value)}
-              aria-label="분석할 링크"
-              className="w-full max-w-xl truncate rounded-lg border border-black/10 bg-white px-4 py-3 text-sm text-[#1e1b39] shadow-sm focus:border-[#4a3aff] focus:outline-none focus:ring-2 focus:ring-[#4a3aff]/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
-            >
-              <option value="" disabled>
-                링크를 선택하세요
-              </option>
-              {links.map((link) => (
-                <option key={link.id} value={link.id}>
-                  {linkLabel(link)}
+            <div className="flex w-full max-w-xl items-center gap-2">
+              <select
+                value={selectedLink ? String(selectedLink.id) : ""}
+                onChange={(event) => handleSelectLink(event.target.value)}
+                aria-label="분석할 링크"
+                className="min-w-0 flex-1 truncate rounded-lg border border-line bg-surface px-4 py-3 text-sm text-fg focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+              >
+                <option value="" disabled>
+                  링크를 선택하세요
                 </option>
-              ))}
-            </select>
+                {links.map((link) => (
+                  <option key={link.id} value={link.id}>
+                    {linkLabel(link)}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                disabled={!selectedLink}
+                aria-label="선택한 링크의 단축 주소 복사"
+                className="shrink-0 rounded-lg border border-line bg-surface px-4 py-3 text-sm font-medium text-fg hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {copyState === "copied" ? "복사됨" : copyState === "failed" ? "복사 실패" : "복사"}
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteLink}
+                disabled={!selectedLink || deleting}
+                aria-label="선택한 링크 삭제"
+                className="shrink-0 rounded-lg border border-danger/30 bg-surface px-4 py-3 text-sm font-medium text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {deleting ? "삭제 중…" : "삭제"}
+              </button>
+            </div>
+          )}
+          {deleteMessage && (
+            <p
+              role={deleteMessage.tone === "error" ? "alert" : "status"}
+              className={`mt-2 text-sm ${deleteMessage.tone === "error" ? "text-danger" : "text-fg-muted"}`}
+            >
+              {deleteMessage.text}
+            </p>
           )}
         </div>
         <div className="text-right">
-          <VisitorTypeNotice className="mb-1 text-sm font-semibold text-[#4a3aff] dark:text-[#a59dff]" />
-          <p className="text-sm text-[#9291a5]">
-            <span className="font-semibold text-[#1e1b39] dark:text-white">{user.name}</span> 님 ·{" "}
-            <button type="button" onClick={clearUser} className="underline underline-offset-4 hover:text-[#1e1b39] dark:hover:text-white">
+          <VisitorTypeNotice className="mb-1 text-sm font-semibold text-accent-hover" />
+          <p className="text-sm text-fg-muted">
+            <span className="font-semibold text-fg">{user.name}</span> 님 ·{" "}
+            <button type="button" onClick={clearUser} className="underline underline-offset-4 hover:text-fg">
               닉네임 변경
             </button>
           </p>
@@ -186,7 +273,7 @@ function Dashboard({ user }: { user: StoredUser }) {
         <StatusCard
           message="아직 만든 링크가 없어요. 단축 URL을 만들면 여기서 통계를 볼 수 있어요."
           action={
-            <Link href="/links" className="rounded-lg bg-[#4a3aff] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3a2bef]">
+            <Link href="/links" className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover">
               단축 URL 만들기
             </Link>
           }
@@ -218,14 +305,14 @@ function Dashboard({ user }: { user: StoredUser }) {
                 onGranularityChange={setGranularity}
                 loading={isLoading}
               />
+              <DeviceBrowserSection devices={analytics.devices} browsers={analytics.browsers} />
+              <AiSummarySection key={analytics.link.id} userId={user.id} linkId={analytics.link.id} />
             </>
           ) : (
             isValidLinkId && <AnalyticsSkeleton />
           )}
         </>
       )}
-
-      {links && links.length > 0 && <ComingSoonCards />}
     </div>
   );
 }
@@ -234,7 +321,7 @@ function StatusCard({ message, action }: { message: string; action?: ReactNode }
   return (
     <Card>
       <div className="flex flex-col items-center gap-4 py-10 text-center">
-        <p className="text-sm text-[#615e83] dark:text-white/70">{message}</p>
+        <p className="text-sm text-fg-muted">{message}</p>
         {action}
       </div>
     </Card>
@@ -246,7 +333,7 @@ function RetryButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="rounded-lg border border-black/10 px-4 py-2 text-sm font-medium text-[#1e1b39] hover:bg-black/5 dark:border-white/20 dark:text-white dark:hover:bg-white/10"
+      className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-fg hover:bg-white/5"
     >
       다시 시도
     </button>
@@ -258,10 +345,10 @@ function AnalyticsSkeleton() {
     <div aria-busy="true" aria-label="통계를 불러오는 중" className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[0, 1, 2].map((index) => (
-          <div key={index} className="h-40 animate-pulse rounded-xl bg-white shadow-sm dark:bg-white/5" />
+          <div key={index} className="h-40 animate-pulse rounded-xl border border-line bg-surface" />
         ))}
       </div>
-      <div className="h-[420px] animate-pulse rounded-xl bg-white shadow-sm dark:bg-white/5" />
+      <div className="h-[420px] animate-pulse rounded-xl border border-line bg-surface" />
     </div>
   );
 }

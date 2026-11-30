@@ -3,6 +3,7 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { Card } from "@/components/ui/Card";
+import { THEME } from "@/lib/theme";
 import { formatCompact, formatNumber } from "@/lib/utils/format";
 import type { LinkAnalytics, VisitTimeGranularity } from "@/types/api";
 
@@ -26,7 +27,7 @@ export function VisitTimeSection({ visitTimes, granularity, onGranularityChange,
       title="방문 시간대 분석"
       subtitle="방문 활동 추이"
       actions={
-        <div className="flex gap-2 rounded-[15px] bg-[#f8f8ff] p-1">
+        <div className="flex gap-2 rounded-[15px] border border-line bg-surface-raised p-1">
           {OPTIONS.map((option) => (
             <button
               type="button"
@@ -34,7 +35,7 @@ export function VisitTimeSection({ visitTimes, granularity, onGranularityChange,
               onClick={() => onGranularityChange(option.value)}
               aria-pressed={granularity === option.value}
               className={`rounded-[13px] px-4 py-2 text-sm font-medium transition-colors ${
-                granularity === option.value ? "bg-[#1e1b39] text-white" : "text-[#9291a5] hover:text-[#1e1b39]"
+                granularity === option.value ? "bg-accent text-white" : "text-fg-muted hover:text-fg"
               }`}
             >
               {option.label}
@@ -48,25 +49,25 @@ export function VisitTimeSection({ visitTimes, granularity, onGranularityChange,
           <BarChart data={visitTimes.series} barSize={24}>
             <defs>
               <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#4a3aff" />
-                <stop offset="100%" stopColor="#6d3aff" />
+                <stop offset="0%" stopColor={THEME.accent} />
+                <stop offset="100%" stopColor={THEME.accentDeep} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e5e5ef" vertical={false} />
-            <XAxis dataKey="label" tick={{ fill: "#615e83", fontSize: 12 }} tickLine={false} axisLine={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke={THEME.grid} vertical={false} />
+            <XAxis dataKey="label" tick={{ fill: THEME.fgMuted, fontSize: 12 }} tickLine={false} axisLine={false} />
             <YAxis
-              tick={{ fill: "#615e83", fontSize: 12 }}
+              tick={{ fill: THEME.fgMuted, fontSize: 12 }}
               tickLine={false}
               axisLine={false}
               tickFormatter={(value: number) => formatCompact(value)}
             />
             <Tooltip
-              cursor={{ fill: "rgba(74, 58, 255, 0.06)" }}
+              cursor={{ fill: THEME.accentSoft }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const point = payload[0].payload as { label: string; value: number };
                 return (
-                  <div className="rounded-xl bg-[#1e1b39] px-4 py-3 text-sm font-semibold text-white">
+                  <div className="rounded-xl border border-line bg-surface-raised px-4 py-3 text-sm font-semibold text-fg">
                     {point.label}
                     {labelSuffix}: {formatNumber(point.value)}
                   </div>

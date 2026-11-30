@@ -12,5 +12,14 @@ npm-debug.log*
 Dockerfile
 .dockerignore
 Jenkinsfile
+sonar-project.properties
+.scannerwork/
 README.md
 docs/
+test-results
+playwright-report
+ci/
+ci.log
+ci-failure.log
+ci.passed
+analysis.json

@@ -30,7 +30,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full">
         <Sidebar />
-        <main className="flex-1 p-6">{children}</main>
+        {/* min-w-0: 사이드바를 펼칠 때 차트(ResponsiveContainer)가 줄어들 수 있게 한다. */}
+        <main className="min-w-0 flex-1 p-6">{children}</main>
       </body>
     </html>
   );

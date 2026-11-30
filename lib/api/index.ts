@@ -6,6 +6,8 @@ import type {
   LinkAnalytics,
   LinkList,
   LinkListParams,
+  LinkSort,
+  LinkSummary,
   RegisterUserResult,
   User,
   VisitTimeGranularity,
@@ -35,10 +37,35 @@ export function listLinks(userId: number, params: LinkListParams = {}): Promise<
   });
 }
 
+// GET /api/links 의 pageSize 최대값
+const MAX_PAGE_SIZE = 100;
+
+// 링크가 한 페이지(100개)를 넘어도 모두 받을 때까지 다음 페이지를 이어서 조회한다.
+export async function listAllLinks(userId: number, sort: LinkSort = "createdAtDesc"): Promise<Link[]> {
+  const items: Link[] = [];
+  for (let page = 1; ; page++) {
+    const result = await listLinks(userId, { page, pageSize: MAX_PAGE_SIZE, sort });
+    items.push(...result.items);
+    if (result.items.length === 0 || items.length >= result.total) return items;
+  }
+}
+
+// 204 본문 없음. 남의 링크·없는 링크·이미 삭제된 링크는 모두 404.
+export async function deleteLink(userId: number, linkId: number): Promise<void> {
+  if (USE_MOCK) return mock.deleteLink(userId, linkId);
+  await apiRequest<void>(`/api/links/${linkId}`, { method: "DELETE", userId });
+}
+
 export function getLinkAnalytics(userId: number, linkId: number, visitTimeGranularity: VisitTimeGranularity): Promise<LinkAnalytics> {
   if (USE_MOCK) return mock.getLinkAnalytics(userId, linkId, visitTimeGranularity);
   return apiFetch<LinkAnalytics>(`/api/links/${linkId}/analytics`, {
     userId,
     query: { visitTimeGranularity },
   });
+}
+
+// 요약은 서버가 Claude 를 부르는 동안 몇 초 걸릴 수 있다. 같은 링크는 서버가 30분 캐시한다.
+export function createLinkSummary(userId: number, linkId: number): Promise<LinkSummary> {
+  if (USE_MOCK) return mock.createLinkSummary(userId, linkId);
+  return apiFetch<LinkSummary>(`/api/links/${linkId}/summary`, { method: "POST", userId });
 }

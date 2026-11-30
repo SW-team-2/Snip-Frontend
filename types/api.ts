@@ -81,6 +81,11 @@ export interface ReferrerCategory {
   percentage: number;
 }
 
+export interface DistributionCategory {
+  name: string;
+  percentage: number;
+}
+
 export interface VisitTimePoint {
   label: string;
   value: number;
@@ -103,4 +108,13 @@ export interface LinkAnalytics {
     granularity: VisitTimeGranularity;
     series: VisitTimePoint[];
   };
+    // 백엔드에서 내려주기 전에는 없을 수 있어서 선택 필드로 둔다. 필드가 확정되면 필수로 바꾼다.
+  devices?: { categories: DistributionCategory[] };
+  browsers?: { categories: DistributionCategory[] };
+}
+
+// POST /api/links/{linkId}/summary
+export interface LinkSummary {
+  summary: string;
+  generatedAt: string;
 }
