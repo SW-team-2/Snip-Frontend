@@ -5,31 +5,33 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 
 import { Card } from "@/components/ui/Card";
 import { toReferrerChartRows } from "@/lib/api/adapters";
-import { THEME } from "@/lib/theme";
+import type { ChartTheme } from "@/lib/theme";
+import { useChartTheme } from "@/lib/useTheme";
 import { formatCompact, formatDate, formatNumber, formatPercentage } from "@/lib/utils/format";
 import type { LinkAnalytics } from "@/types/api";
 
-const PALETTE = ["#93aafd", "#e0c6fd", "#4a3aff", "#962dff", "#2d5bff", "#c893fd", "#5f82ff"];
-const OTHERS_COLOR = "#c3c3cf";
+function tooltipStyle(chart: ChartTheme) {
+  return {
+    backgroundColor: chart.surface,
+    border: `1px solid ${chart.line}`,
+    borderRadius: "8px",
+    boxShadow: chart.tooltipShadow,
+    color: chart.fg,
+    padding: "12px 16px",
+    fontSize: "14px",
+    fontWeight: "600",
+  };
+}
 
-const tooltipStyle = {
-  backgroundColor: THEME.surfaceRaised,
-  border: `1px solid ${THEME.line}`,
-  borderRadius: "12px",
-  color: THEME.fg,
-  padding: "12px 16px",
-  fontSize: "14px",
-  fontWeight: "600",
-};
-
-function colorFor(name: string, index: number) {
-  return name === "Others" ? OTHERS_COLOR : PALETTE[index % PALETTE.length];
+function colorFor(chart: ChartTheme, name: string, index: number) {
+  return name === "Others" ? chart.others : chart.series[index % chart.series.length];
 }
 
 export function ReferrerSection({ referrers }: { referrers: LinkAnalytics["referrers"] }) {
+  const chart = useChartTheme();
   const categories = referrers.categories.map((category, index) => ({
     ...category,
-    color: colorFor(category.name, index),
+    color: colorFor(chart, category.name, index),
   }));
   const rows = toReferrerChartRows(referrers.series);
   const [selected, setSelected] = useState<Set<string>>(() => new Set(categories.map((c) => c.name)));
@@ -56,19 +58,19 @@ export function ReferrerSection({ referrers }: { referrers: LinkAnalytics["refer
           <div className="flex-1">
             <ResponsiveContainer width="100%" height={350}>
               <BarChart data={rows}>
-                <CartesianGrid strokeDasharray="3 3" stroke={THEME.grid} vertical={false} />
-                <XAxis dataKey="label" tick={{ fill: THEME.fgMuted, fontSize: 14 }} tickLine={false} axisLine={false} />
+                <CartesianGrid stroke={chart.grid} vertical={false} />
+                <XAxis dataKey="label" tick={{ fill: chart.fgMuted, fontSize: 14 }} tickLine={false} axisLine={false} />
                 <YAxis
-                  tick={{ fill: THEME.fgMuted, fontSize: 14 }}
+                  tick={{ fill: chart.fgMuted, fontSize: 14 }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(value: number) => formatCompact(value)}
                 />
                 <Tooltip
-                  cursor={{ fill: THEME.accentSoft }}
-                  contentStyle={tooltipStyle}
-                  labelStyle={{ color: THEME.fg }}
-                  itemStyle={{ color: THEME.fg }}
+                  cursor={{ fill: chart.cursor }}
+                  contentStyle={tooltipStyle(chart)}
+                  labelStyle={{ color: chart.fg }}
+                  itemStyle={{ color: chart.fg }}
                   labelFormatter={(label, payload) => {
                     const date = payload?.[0]?.payload?.date;
                     return date ? `${label} (${formatDate(date)})` : label;
@@ -78,7 +80,7 @@ export function ReferrerSection({ referrers }: { referrers: LinkAnalytics["refer
                 {categories
                   .filter((category) => selected.has(category.name))
                   .map((category) => (
-                    <Bar key={category.name} dataKey={category.name} fill={category.color} radius={[5, 5, 0, 0]} />
+                    <Bar key={category.name} dataKey={category.name} fill={category.color} radius={[3, 3, 0, 0]} />
                   ))}
               </BarChart>
             </ResponsiveContainer>
@@ -89,13 +91,13 @@ export function ReferrerSection({ referrers }: { referrers: LinkAnalytics["refer
               onClick={() => setSelected(new Set(categories.map((c) => c.name)))}
               className={`flex items-center gap-2 text-left text-sm transition-all ${
                 allSelected
-                  ? "rounded-full border border-accent bg-accent/15 px-4 py-2 text-accent-hover"
+                  ? "rounded-full border border-fg bg-fg px-4 py-2 text-canvas"
                   : "px-2 py-1 text-fg hover:opacity-70"
               }`}
             >
               <span
-                className={`h-3 w-3 rounded-full border-2 border-accent transition-colors ${
-                  allSelected ? "bg-accent" : "bg-transparent"
+                className={`h-3 w-3 rounded-full border-2 transition-colors ${
+                  allSelected ? "border-canvas bg-canvas" : "border-fg bg-transparent"
                 }`}
               ></span>
               <span>전체 카테고리</span>
@@ -116,7 +118,7 @@ export function ReferrerSection({ referrers }: { referrers: LinkAnalytics["refer
                       ? {
                           borderColor: category.color,
                           backgroundColor: `${category.color}15`,
-                          color: category.color,
+                          color: chart.fg,
                         }
                       : {}
                   }

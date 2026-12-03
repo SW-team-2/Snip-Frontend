@@ -1,13 +1,13 @@
 // 브랜치별 배포 대상 (백엔드 레포의 Jenkinsfile 과 같은 구조)
-//   deploy → 운영(prod): 포트 5002, 컨테이너 snip-web,     API 는 운영 백엔드(:5001)
-//   main   → 개발(dev):  포트 5004, k8s snip-dev/deploy/snip-web, API 는 개발 백엔드(:5003)
+//   deploy → 운영(prod): 포트 8080, 컨테이너 snip-web,     API 는 운영 백엔드(:8000)
+//   main   → 개발(dev):  포트 8081, k8s snip-dev/deploy/snip-web, API 는 개발 백엔드(:8888)
 //   runtime: 'docker' 는 docker run, 'k8s' 는 쿠버네티스 Deployment 의 이미지를 바꾼다
 //            (매니페스트: Snip-Backend 레포 ops/k8s/app)
 //   demo/* → 시연(demo): Build · Test 까지만 실행 (Push · Deploy 없음). 일부러 실패시키는 시연용이며 main 에 머지하지 않는다.
 // 브라우저가 호출할 백엔드 주소는 Jenkins Credentials(Secret text)에서 주입 (레포에 서버 주소를 남기지 않음)
 def TARGETS = [
-    'deploy': [name: 'prod', port: '5002', container: 'snip-web',     apiUrlCredential: 'snip-api-url-prod', runtime: 'k8s'   ],
-    'main'  : [name: 'dev',  port: '5004', container: 'snip-dev-web', apiUrlCredential: 'snip-api-url-dev',  runtime: 'k8s'],
+    'deploy': [name: 'prod', port: '8080', container: 'snip-web',     apiUrlCredential: 'snip-api-url-prod', runtime: 'k8s'   ],
+    'main'  : [name: 'dev',  port: '8081', container: 'snip-dev-web', apiUrlCredential: 'snip-api-url-dev',  runtime: 'k8s'],
 ]
 def DEMO_TARGET = [name: 'demo', port: '0', container: 'none', apiUrlCredential: 'snip-api-url-dev', runtime: 'none']
 

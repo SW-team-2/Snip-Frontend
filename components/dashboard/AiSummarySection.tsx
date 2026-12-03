@@ -73,7 +73,7 @@ export function AiSummarySection({ userId, linkId }: Props) {
             onClick={handleCreate}
             disabled={loading}
             aria-busy={loading}
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full button-bevel bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? "요약 만드는 중…" : state.status === "error" ? "다시 시도" : "AI 요약 보기"}
           </button>
@@ -102,8 +102,8 @@ function SummaryResult({ result }: { result: LinkSummary }) {
         </ul>
       )}
       {suggestion && (
-        <div className="rounded-lg border border-line bg-surface-raised px-4 py-3 text-sm text-fg">
-          <span className="font-semibold text-accent-hover">제안</span> {suggestion}
+        <div className="border-l-2 border-brand bg-surface-raised/60 px-4 py-3 text-sm text-fg">
+          <span className="font-semibold text-brand">제안</span> {suggestion}
         </div>
       )}
       <p className="text-xs text-fg-subtle">

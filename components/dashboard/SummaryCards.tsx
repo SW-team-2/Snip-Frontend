@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 import { Line, LineChart, ResponsiveContainer } from "recharts";
 
-import { THEME } from "@/lib/theme";
+import type { ChartTheme } from "@/lib/theme";
+import { useChartTheme } from "@/lib/useTheme";
 import { formatChangeRate, formatNumber, formatTime } from "@/lib/utils/format";
 import type { LinkAnalytics, MetricWithTrend } from "@/types/api";
 
@@ -18,16 +19,16 @@ interface StatTileProps {
 
 function StatTile({ caption, title, value, footer, trend, trendColor }: StatTileProps) {
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-surface p-6">
-      <p className="text-sm text-fg-subtle">{caption}</p>
-      <h3 className="text-lg font-bold text-fg">{title}</h3>
-      <div className="mt-4 flex items-end justify-between">
+    <div className="panel relative overflow-hidden rounded-xl px-6 py-5">
+      <p className="eyebrow">{caption}</p>
+      <h3 className="mt-0.5 text-sm font-medium text-fg-muted">{title}</h3>
+      <div className="mt-3 flex items-end justify-between">
         <div>
-          <p className="text-4xl font-bold text-fg">{formatNumber(value)}</p>
+          <p className="text-4xl font-bold leading-none tabular-nums tracking-tight text-fg">{formatNumber(value)}</p>
           {footer}
         </div>
         {trend && (
-          <div className="h-16 w-24">
+          <div className="h-12 w-24">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trend.map((v) => ({ v }))}>
                 <Line type="monotone" dataKey="v" stroke={trendColor} strokeWidth={2} dot={false} isAnimationActive={false} />
@@ -40,16 +41,16 @@ function StatTile({ caption, title, value, footer, trend, trendColor }: StatTile
   );
 }
 
-function changeColor(changeRate: number) {
-  if (changeRate > 0) return "#04ce00";
-  if (changeRate < 0) return "#ff718b";
-  return THEME.fgMuted;
+function changeColor(chart: ChartTheme, changeRate: number) {
+  if (changeRate > 0) return chart.positive;
+  if (changeRate < 0) return chart.negative;
+  return chart.fgMuted;
 }
 
-function ChangeRate({ metric }: { metric: MetricWithTrend }) {
+function ChangeRate({ metric, color }: { metric: MetricWithTrend; color: string }) {
   const arrow = metric.changeRate > 0 ? "↗" : metric.changeRate < 0 ? "↘" : "";
   return (
-    <p className="mt-1 text-sm font-medium" style={{ color: changeColor(metric.changeRate) }}>
+    <p className="mt-2 text-sm font-medium" style={{ color }}>
       <span>
         {formatChangeRate(metric.changeRate)} {arrow}
       </span>
@@ -66,6 +67,9 @@ interface SummaryCardsProps {
 
 export function SummaryCards({ summary, activeVisitorsUpdatedAt, activeVisitorsRefreshMinutes }: SummaryCardsProps) {
   const { totalClicks, uniqueVisitors, activeVisitors } = summary;
+  const chart = useChartTheme();
+  const clicksColor = changeColor(chart, totalClicks.changeRate);
+  const visitorsColor = changeColor(chart, uniqueVisitors.changeRate);
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -73,17 +77,17 @@ export function SummaryCards({ summary, activeVisitorsUpdatedAt, activeVisitorsR
         caption="클릭 통계 · 이번 주"
         title="전체 클릭 수"
         value={totalClicks.value}
-        footer={<ChangeRate metric={totalClicks} />}
+        footer={<ChangeRate metric={totalClicks} color={clicksColor} />}
         trend={totalClicks.trend}
-        trendColor={changeColor(totalClicks.changeRate)}
+        trendColor={clicksColor}
       />
       <StatTile
         caption="방문자 통계 · 이번 주"
         title="순 방문자 수"
         value={uniqueVisitors.value}
-        footer={<ChangeRate metric={uniqueVisitors} />}
+        footer={<ChangeRate metric={uniqueVisitors} color={visitorsColor} />}
         trend={uniqueVisitors.trend}
-        trendColor={changeColor(uniqueVisitors.changeRate)}
+        trendColor={visitorsColor}
       />
       <StatTile
         caption="실시간 현황"
@@ -91,11 +95,11 @@ export function SummaryCards({ summary, activeVisitorsUpdatedAt, activeVisitorsR
         value={activeVisitors.value}
         footer={
           <>
-            <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-accent-hover">
-              <span className="size-2 animate-pulse rounded-full bg-accent" aria-hidden="true" />
+            <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-brand">
+              <span className="size-2 animate-pulse rounded-full bg-brand" aria-hidden="true" />
               <span>실시간</span>
             </p>
-            <p className="mt-1 text-xs text-fg-subtle">
+            <p className="mt-0.5 text-xs text-fg-subtle">
               마지막 갱신 {formatTime(activeVisitorsUpdatedAt)} · {activeVisitorsRefreshMinutes}분마다 자동 갱신
             </p>
           </>

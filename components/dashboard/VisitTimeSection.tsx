@@ -3,7 +3,7 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { Card } from "@/components/ui/Card";
-import { THEME } from "@/lib/theme";
+import { useChartTheme } from "@/lib/useTheme";
 import { formatCompact, formatNumber } from "@/lib/utils/format";
 import type { LinkAnalytics, VisitTimeGranularity } from "@/types/api";
 
@@ -21,21 +21,22 @@ interface VisitTimeSectionProps {
 
 export function VisitTimeSection({ visitTimes, granularity, onGranularityChange, loading = false }: VisitTimeSectionProps) {
   const labelSuffix = visitTimes.granularity === "hour" ? "시" : "요일";
+  const chart = useChartTheme();
 
   return (
     <Card
       title="방문 시간대 분석"
       subtitle="방문 활동 추이"
       actions={
-        <div className="flex gap-2 rounded-[15px] border border-line bg-surface-raised p-1">
+        <div className="flex gap-1 rounded-full border border-line bg-surface-raised p-1">
           {OPTIONS.map((option) => (
             <button
               type="button"
               key={option.value}
               onClick={() => onGranularityChange(option.value)}
               aria-pressed={granularity === option.value}
-              className={`rounded-[13px] px-4 py-2 text-sm font-medium transition-colors ${
-                granularity === option.value ? "bg-accent text-white" : "text-fg-muted hover:text-fg"
+              className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+                granularity === option.value ? "bg-surface text-fg shadow-sm" : "text-fg-muted hover:text-fg"
               }`}
             >
               {option.label}
@@ -49,32 +50,32 @@ export function VisitTimeSection({ visitTimes, granularity, onGranularityChange,
           <BarChart data={visitTimes.series} barSize={24}>
             <defs>
               <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={THEME.accent} />
-                <stop offset="100%" stopColor={THEME.accentDeep} />
+                <stop offset="0%" stopColor={chart.bar} />
+                <stop offset="100%" stopColor={chart.bar} stopOpacity={0.82} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke={THEME.grid} vertical={false} />
-            <XAxis dataKey="label" tick={{ fill: THEME.fgMuted, fontSize: 12 }} tickLine={false} axisLine={false} />
+            <CartesianGrid stroke={chart.grid} vertical={false} />
+            <XAxis dataKey="label" tick={{ fill: chart.fgMuted, fontSize: 12 }} tickLine={false} axisLine={false} />
             <YAxis
-              tick={{ fill: THEME.fgMuted, fontSize: 12 }}
+              tick={{ fill: chart.fgMuted, fontSize: 12 }}
               tickLine={false}
               axisLine={false}
               tickFormatter={(value: number) => formatCompact(value)}
             />
             <Tooltip
-              cursor={{ fill: THEME.accentSoft }}
+              cursor={{ fill: chart.cursor }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const point = payload[0].payload as { label: string; value: number };
                 return (
-                  <div className="rounded-xl border border-line bg-surface-raised px-4 py-3 text-sm font-semibold text-fg">
+                  <div className="rounded-lg border border-line bg-surface px-4 py-3 text-sm font-semibold text-fg shadow-lg">
                     {point.label}
                     {labelSuffix}: {formatNumber(point.value)}
                   </div>
                 );
               }}
             />
-            <Bar dataKey="value" fill="url(#barGradient)" radius={[5, 5, 0, 0]} />
+            <Bar dataKey="value" fill="url(#barGradient)" radius={[3, 3, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
