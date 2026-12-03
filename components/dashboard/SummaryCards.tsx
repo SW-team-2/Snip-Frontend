@@ -19,16 +19,16 @@ interface StatTileProps {
 
 function StatTile({ caption, title, value, footer, trend, trendColor }: StatTileProps) {
   return (
-    <div className="panel relative overflow-hidden rounded-xl p-6 sm:p-7">
+    <div className="panel relative overflow-hidden rounded-xl px-6 py-5">
       <p className="eyebrow">{caption}</p>
-      <h3 className="mt-1.5 text-sm font-medium text-fg-muted">{title}</h3>
-      <div className="mt-6 flex items-end justify-between">
+      <h3 className="mt-0.5 text-sm font-medium text-fg-muted">{title}</h3>
+      <div className="mt-3 flex items-end justify-between">
         <div>
-          <p className="text-5xl font-bold leading-none tabular-nums tracking-tight text-fg">{formatNumber(value)}</p>
+          <p className="text-4xl font-bold leading-none tabular-nums tracking-tight text-fg">{formatNumber(value)}</p>
           {footer}
         </div>
         {trend && (
-          <div className="h-16 w-24">
+          <div className="h-12 w-24">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trend.map((v) => ({ v }))}>
                 <Line type="monotone" dataKey="v" stroke={trendColor} strokeWidth={2} dot={false} isAnimationActive={false} />
@@ -50,7 +50,7 @@ function changeColor(chart: ChartTheme, changeRate: number) {
 function ChangeRate({ metric, color }: { metric: MetricWithTrend; color: string }) {
   const arrow = metric.changeRate > 0 ? "↗" : metric.changeRate < 0 ? "↘" : "";
   return (
-    <p className="mt-3 text-sm font-medium" style={{ color }}>
+    <p className="mt-2 text-sm font-medium" style={{ color }}>
       <span>
         {formatChangeRate(metric.changeRate)} {arrow}
       </span>
@@ -95,11 +95,11 @@ export function SummaryCards({ summary, activeVisitorsUpdatedAt, activeVisitorsR
         value={activeVisitors.value}
         footer={
           <>
-            <p className="mt-3 flex items-center gap-1.5 text-sm font-medium text-brand">
+            <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-brand">
               <span className="size-2 animate-pulse rounded-full bg-brand" aria-hidden="true" />
               <span>실시간</span>
             </p>
-            <p className="mt-1 text-xs text-fg-subtle">
+            <p className="mt-0.5 text-xs text-fg-subtle">
               마지막 갱신 {formatTime(activeVisitorsUpdatedAt)} · {activeVisitorsRefreshMinutes}분마다 자동 갱신
             </p>
           </>

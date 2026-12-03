@@ -203,7 +203,7 @@ function Dashboard({ user }: { user: StoredUser }) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-8 lg:px-10">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 pb-8 pt-2 lg:px-10">
       <div className="-mb-2 flex flex-wrap items-end justify-between gap-4">
         {/* 선택한 링크 길이에 따라 셀렉트·복사·삭제 버튼 위치가 흔들리지 않도록 남는 너비를 차지한다. */}
         <div className="min-w-0 flex-1">
@@ -346,7 +346,7 @@ function AnalyticsSkeleton() {
     <div aria-busy="true" aria-label="통계를 불러오는 중" className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {[0, 1, 2].map((index) => (
-          <div key={index} className="panel h-40 animate-pulse rounded-xl" />
+          <div key={index} className="panel h-32 animate-pulse rounded-xl" />
         ))}
       </div>
       <div className="panel h-[420px] animate-pulse rounded-xl" />
