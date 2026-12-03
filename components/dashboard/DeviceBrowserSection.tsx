@@ -3,10 +3,9 @@
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 
 import { Card } from "@/components/ui/Card";
+import { useChartTheme } from "@/lib/useTheme";
 import type { LinkAnalytics } from "@/types/api";
 
-// 브라우저 도넛 색상. 항목이 더 많으면 처음부터 다시 쓴다.
-const BROWSER_COLORS = ["#4a3aff", "#2d5bff", "#93aafd", "#c6d2fd", "#e5eafc"];
 
 type Props = {
   devices?: LinkAnalytics["devices"];
@@ -29,6 +28,8 @@ export function DeviceBrowserSection({ devices, browsers }: Props) {
   const deviceItems = devices?.categories ?? [];
   const browserItems = browsers?.categories ?? [];
   const maxDevice = Math.max(1, ...deviceItems.map((item) => item.percentage));
+  // 브라우저 원형 차트 색상. 항목이 더 많으면 처음부터 다시 쓴다.
+  const browserColors = useChartTheme().series;
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -36,19 +37,19 @@ export function DeviceBrowserSection({ devices, browsers }: Props) {
         {deviceItems.length === 0 ? (
           <EmptyState />
         ) : (
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 space-y-4">
             {deviceItems.map((device, index) => (
               <div key={device.name} className="space-y-1.5">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-fg-muted">{device.name}</span>
-                  <span className={index === 0 ? "font-medium text-accent-hover" : "text-fg-muted"}>
+                  <span className={index === 0 ? "font-semibold text-fg" : "text-fg-muted"}>
                     {formatPercentage(device.percentage)}
                   </span>
                 </div>
-                <div className="relative h-4 overflow-hidden rounded bg-surface-raised">
+                <div className="relative h-1.5 overflow-hidden rounded-full bg-surface-raised">
                   <div
-                    className={`absolute inset-y-0 left-0 rounded ${
-                      index === 0 ? "bg-gradient-to-r from-accent to-[#3d63f0]" : "bg-fg-subtle"
+                    className={`absolute inset-y-0 left-0 rounded-full ${
+                      index === 0 ? "bg-brand" : "bg-fg/70"
                     }`}
                     style={{ width: `${(device.percentage / maxDevice) * 100}%` }}
                   />
@@ -70,14 +71,16 @@ export function DeviceBrowserSection({ devices, browsers }: Props) {
                   data={browserItems}
                   cx="50%"
                   cy="50%"
+                  innerRadius={68}
                   outerRadius={100}
                   dataKey="percentage"
                   nameKey="name"
                   paddingAngle={2}
+                  stroke="none"
                   isAnimationActive={false}
                 >
                   {browserItems.map((item, index) => (
-                    <Cell key={item.name} fill={BROWSER_COLORS[index % BROWSER_COLORS.length]} />
+                    <Cell key={item.name} fill={browserColors[index % browserColors.length]} />
                   ))}
                 </Pie>
               </PieChart>
@@ -87,7 +90,7 @@ export function DeviceBrowserSection({ devices, browsers }: Props) {
                 <li key={item.name} className="flex items-center gap-2">
                   <span
                     className="h-3 w-3 rounded-full"
-                    style={{ backgroundColor: BROWSER_COLORS[index % BROWSER_COLORS.length] }}
+                    style={{ backgroundColor: browserColors[index % browserColors.length] }}
                   />
                   <span className="text-fg-muted">
                     {item.name} {formatPercentage(item.percentage)}

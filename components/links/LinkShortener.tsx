@@ -12,15 +12,6 @@ import type { Link as ShortLink } from "@/types/api";
 
 const URL_MAX_LENGTH = 2048;
 
-function SearchIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="size-6">
-      <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" strokeWidth="2" />
-      <path d="m16 16 4.4 4.4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function validateUrl(value: string): string | null {
   if (!value) return "단축할 URL을 입력해 주세요.";
   if (value.length > URL_MAX_LENGTH) return `URL은 ${URL_MAX_LENGTH}자 이하로 입력해 주세요.`;
@@ -76,10 +67,10 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
 
   return (
     <>
-      <VisitorTypeNotice className="mb-1 text-base font-semibold text-[#d6dae2]" />
+      <VisitorTypeNotice className="mb-1 text-base font-semibold text-brand" />
       <p className="text-sm text-fg-muted">
-        <span className="font-semibold text-[#d6dae2]">{user.name}</span> 님으로 이용 중 ·{" "}
-        <button type="button" onClick={onChangeUser} className="underline underline-offset-4 transition hover:text-white">
+        <span className="font-semibold text-fg">{user.name}</span> 님으로 이용 중 ·{" "}
+        <button type="button" onClick={onChangeUser} className="underline underline-offset-4 transition hover:text-fg">
           닉네임 변경
         </button>
       </p>
@@ -87,11 +78,8 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="mt-4 flex w-full max-w-5xl items-center gap-2 rounded-full border border-white/20 bg-white/[0.045] p-2 pl-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_18px_60px_rgba(0,0,0,0.32)] backdrop-blur-md sm:gap-4 sm:pl-7"
+        className="mt-5 flex w-full max-w-4xl items-center gap-2 rounded-full border border-line-strong bg-surface p-2 pl-5 shadow-[0_1px_2px_rgb(20_20_20/0.04),0_12px_40px_-12px_rgb(20_20_20/0.12)] transition-colors focus-within:border-fg sm:gap-4 sm:pl-7"
       >
-        <span className="shrink-0 text-[#89909e]">
-          <SearchIcon />
-        </span>
         <input
           type="url"
           name="url"
@@ -100,12 +88,12 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
           aria-label="단축할 URL"
           aria-invalid={error ? true : undefined}
           placeholder="단축할 URL을 입력하세요"
-          className="h-12 min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-[#858b97] sm:h-14 sm:text-lg"
+          className="h-12 min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-fg-subtle sm:h-14 sm:text-lg"
         />
         <button
           type="submit"
           disabled={submitting}
-          className="h-12 shrink-0 rounded-full bg-[#f5f5f6] px-5 text-sm font-bold text-[#111318] shadow-[0_3px_16px_rgba(255,255,255,0.15)] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60 sm:h-14 sm:px-8 sm:text-base"
+          className="h-12 shrink-0 rounded-full button-bevel bg-accent px-5 text-sm font-semibold text-white transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 sm:h-14 sm:px-8 sm:text-base"
         >
           {submitting ? "단축 중…" : "URL 단축하기"}
         </button>
@@ -120,7 +108,7 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
       {created && (
         <article
           aria-live="polite"
-          className="mt-8 flex w-full max-w-3xl flex-col gap-4 rounded-2xl border border-white/[0.11] bg-white/[0.025] px-5 py-4 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.025),0_12px_30px_rgba(0,0,0,0.16)] backdrop-blur-sm sm:flex-row sm:items-center"
+          className="panel mt-8 flex w-full max-w-3xl flex-col gap-4 rounded-xl px-6 py-5 text-left sm:flex-row sm:items-center"
         >
           <div className="min-w-0 flex-1">
             <a
@@ -137,13 +125,13 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
             <button
               type="button"
               onClick={handleCopy}
-              className="rounded-full border border-white/20 px-4 py-2 text-sm font-semibold text-fg transition hover:bg-white/10"
+              className="rounded-full border border-line-strong bg-surface px-4 py-2 text-sm font-semibold text-fg transition-colors hover:border-fg"
             >
               {copied ? "복사됨" : "복사"}
             </button>
             <Link
               href={`/dashboard?linkId=${created.id}`}
-              className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-hover"
+              className="rounded-full button-bevel bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
             >
               대시보드에서 보기
             </Link>
@@ -166,7 +154,9 @@ export function LinkShortener() {
         <ShortenForm key={user.id} user={user} onChangeUser={clearUser} />
       ) : (
         <>
-          <p className="mb-4 text-base text-[#c3c8d2] sm:text-lg">닉네임을 입력하고 단축 URL을 만들어 보세요.</p>
+          <p className="mb-5 text-center text-lg font-medium tracking-tight text-fg sm:text-xl">
+            닉네임을 입력하고 단축 URL을 만들어 보세요.
+          </p>
           <NicknameForm variant="hero" />
         </>
       )}

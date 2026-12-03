@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
+
 function LinkIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="size-5 shrink-0">
@@ -96,7 +98,9 @@ export function Sidebar() {
             collapsed ? "w-[42px]" : "w-[116px] pl-[3px]"
           }`}
         >
-          <Image src="/logo-dark.png" alt="" width={640} height={211} priority className="h-9 w-auto max-w-none" />
+          {/* 테마에 맞는 로고만 보인다: 라이트는 글씨가 먹색, 다크는 흰색 */}
+          <Image src="/logo-light.png" alt="" width={640} height={211} priority className="h-9 w-auto max-w-none dark:hidden" />
+          <Image src="/logo-dark.png" alt="" width={640} height={211} priority className="hidden h-9 w-auto max-w-none dark:block" />
         </Link>
         <button
           type="button"
@@ -107,7 +111,7 @@ export function Sidebar() {
           aria-expanded={!collapsed}
           aria-label={collapsed ? "사이드바 펴기" : "사이드바 접기"}
           title={collapsed ? "사이드바 펴기" : "사이드바 접기"}
-          className="flex size-8 items-center justify-center rounded-lg text-fg-subtle transition-colors hover:bg-white/5 hover:text-fg"
+          className="flex size-8 items-center justify-center rounded-lg text-fg-subtle transition-colors hover:bg-hover hover:text-fg"
         >
           <ChevronIcon collapsed={collapsed} />
         </button>
@@ -124,7 +128,11 @@ export function Sidebar() {
               aria-current={isActive ? "page" : undefined}
               className={`flex items-center gap-3 rounded-lg py-2 text-sm font-medium transition-colors ${
                 collapsed ? "justify-center px-0" : "px-3"
-              } ${isActive ? "bg-accent/15 text-accent-hover" : "text-fg-muted hover:bg-white/5 hover:text-fg"}`}
+              } ${
+                isActive
+                  ? "bg-surface text-fg shadow-[inset_0_0_0_1px_var(--line)] [&>svg]:text-brand"
+                  : "text-fg-muted hover:bg-hover hover:text-fg"
+              }`}
             >
               {item.icon}
               <span className={collapsed ? "sr-only" : "whitespace-nowrap"}>{item.label}</span>
@@ -132,6 +140,10 @@ export function Sidebar() {
           );
         })}
       </nav>
+
+      <div className="mt-auto border-t border-line pt-3">
+        <ThemeToggle variant="sidebar" collapsed={collapsed} />
+      </div>
     </aside>
   );
 }
