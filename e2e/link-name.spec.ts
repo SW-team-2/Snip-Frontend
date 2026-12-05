@@ -54,18 +54,23 @@ test("대시보드에서 별명을 수정하면 링크 목록 라벨에 바로 �
 
   const linkSelect = page.getByRole("combobox", { name: "분석할 링크" });
   await expect(linkSelect).toBeVisible();
-  // mock 샘플 링크 중 가장 최근 링크(별명 없음)가 선택된다.
-  const selectedWithoutName = page.getByRole("option", {
-    name: /^snip\.example\.com\/[A-Za-z0-9]{6} · https:\/\/www\.sogang\.ac\.kr\/ko\/news$/,
-    selected: true,
-  });
+  // mock 샘플 링크 중 가장 최근 링크(별명 없음)가 선택된다. 라벨은 원본 주소 요약 · 단축 코드
+  const selectedWithoutName = page.getByRole("option", { name: /^sogang\.ac\.kr\/ko\/news · [A-Za-z0-9]{6}$/, selected: true });
   await expect(selectedWithoutName).toHaveCount(1);
+
+  // 상세 줄: 별명이 없다는 표시, 원본 전체 주소(새 탭), 단축 주소
+  await expect(page.getByText("별명 없음")).toBeVisible();
+  const originalLink = page.getByRole("link", { name: "https://www.sogang.ac.kr/ko/news" });
+  await expect(originalLink).toHaveAttribute("href", "https://www.sogang.ac.kr/ko/news");
+  await expect(originalLink).toHaveAttribute("target", "_blank");
+  await expect(page.getByText(/^snip\.example\.com\/[A-Za-z0-9]{6}$/)).toBeVisible();
 
   // Enter 로 저장
   await page.getByRole("button", { name: "별명 수정" }).click();
   await page.getByRole("textbox", { name: "링크 별명" }).fill("학교 소식");
   await page.getByRole("textbox", { name: "링크 별명" }).press("Enter");
-  await expect(page.getByRole("option", { name: /^학교 소식 · snip\.example\.com\/[A-Za-z0-9]{6}$/, selected: true })).toHaveCount(1);
+  await expect(page.getByRole("option", { name: /^학교 소식 · sogang\.ac\.kr\/ko\/news · [A-Za-z0-9]{6}$/, selected: true })).toHaveCount(1);
+  await expect(page.getByText("학교 소식", { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "링크 별명" })).toHaveCount(0);
 
   // Esc 는 저장하지 않고 닫는다.

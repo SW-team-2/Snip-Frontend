@@ -110,10 +110,11 @@ export async function registerUser(name: string): Promise<RegisterUserResult> {
   return delay({ user, isNew: true });
 }
 
-// 백엔드처럼 앞뒤 공백을 지우고, 빈 문자열은 null 로 저장한다.
+// 백엔드처럼 앞뒤 공백을 지우고, 빈 문자열은 null 로 저장한다. 50자 초과 · 제어 문자는 422.
 function normalizeLinkName(name: string | null | undefined): string | null {
   const trimmed = name?.trim() ?? "";
-  if (trimmed.length > LINK_NAME_MAX) throw createApiError(422, "VALIDATION_ERROR", "name");
+  // 제어 문자는 백엔드 has_control_char 와 같은 규칙
+  if (trimmed.length > LINK_NAME_MAX || /[\u0000-\u001f\u007f]/.test(trimmed)) throw createApiError(422, "VALIDATION_ERROR", "name");
   return trimmed || null;
 }
 

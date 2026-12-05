@@ -6,7 +6,7 @@ import { Suspense, useEffect, useState, type ReactNode } from "react";
 
 import { AiSummarySection } from "@/components/dashboard/AiSummarySection";
 import { DeviceBrowserSection } from "@/components/dashboard/DeviceBrowserSection";
-import { LinkNameEditor } from "@/components/dashboard/LinkNameEditor";
+import { SelectedLinkDetails } from "@/components/dashboard/SelectedLinkDetails";
 import { ReferrerSection } from "@/components/dashboard/ReferrerSection";
 import { SummaryCards } from "@/components/dashboard/SummaryCards";
 import { VisitTimeSection } from "@/components/dashboard/VisitTimeSection";
@@ -16,6 +16,7 @@ import { VisitorTypeNotice } from "@/components/user/VisitorTypeNotice";
 import { deleteLink, getErrorMessage, getLinkAnalytics, isApiError, listAllLinks } from "@/lib/api";
 import { useUser, type StoredUser } from "@/lib/user/useUser";
 import { copyText } from "@/lib/utils/clipboard";
+import { summarizeUrl } from "@/lib/utils/format";
 import type { Link as ShortLink, LinkAnalytics, VisitTimeGranularity } from "@/types/api";
 
 // 팀 합의: 실시간 활성 방문자만 5분마다 자동 갱신한다. 나머지 통계는 링크·토글을 바꿀 때만 다시 불러온다.
@@ -50,11 +51,11 @@ function NicknameGate() {
   );
 }
 
-// 별명이 있으면 별명 · 단축 URL, 없으면 단축 URL · 원본 URL
+// [별명] · 원본 주소 요약 · 단축 코드 (만료)
+// 셀렉트는 오른쪽이 잘리므로 알아보기 쉬운 별명 · 원본 주소를 앞에, 무작위 코드를 뒤에 둔다.
 function linkLabel(link: ShortLink) {
-  const shortUrl = link.shortUrl.replace(/^https?:\/\//, "");
-  const label = link.name ? `${link.name} · ${shortUrl}` : `${shortUrl} · ${link.originalUrl}`;
-  return `${label}${link.status === "expired" ? " (만료)" : ""}`;
+  const parts = [link.name, summarizeUrl(link.originalUrl), link.code].filter(Boolean);
+  return `${parts.join(" · ")}${link.status === "expired" ? " (만료)" : ""}`;
 }
 
 type LinksState = { items: ShortLink[] } | { error: string };
@@ -257,7 +258,7 @@ function Dashboard({ user }: { user: StoredUser }) {
             </div>
           )}
           {selectedLink && (
-            <LinkNameEditor key={selectedLink.id} userId={user.id} link={selectedLink} onUpdated={handleLinkUpdated} />
+            <SelectedLinkDetails key={selectedLink.id} userId={user.id} link={selectedLink} onUpdated={handleLinkUpdated} />
           )}
           {deleteMessage && (
             <p
