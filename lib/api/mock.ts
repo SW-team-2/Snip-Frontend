@@ -11,6 +11,7 @@ import type {
   LinkListParams,
   LinkSummary,
   RegisterUserResult,
+  UpdateLinkRequest,
   User,
   VisitTimeGranularity,
 } from "@/types/api";
@@ -20,6 +21,10 @@ const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const REFERRER_NAMES = ["Instagram", "Google", "Naver", "Direct", "Others"];
 const DEVICE_NAMES = ["Mobile", "Desktop", "Tablet", "Others"];
 const BROWSER_NAMES = ["Chrome", "Safari", "Edge", "Firefox", "Others"];
+// 백엔드 app/schemas/link.py 의 CODE_PATTERN · RESERVED_CODES 와 같은 규칙
+const CODE_PATTERN = /^[A-Za-z0-9_-]{4,10}$/;
+const RESERVED_CODES = new Set(["docs", "redoc", "healthz", "metrics"]);
+const LINK_NAME_MAX = 50;
 
 const users = new Map<string, User>();
 const linksByUser = new Map<number, Link[]>();
@@ -59,11 +64,11 @@ function randomCode(): string {
   return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join(""); // NOSONAR: 목업 단축 코드, 실제 코드는 백엔드가 CSPRNG 로 생성
 }
 
-function makeLink(id: number, originalUrl: string, createdAt: string, totalClicks: number): Link {
-  const code = randomCode();
+function makeLink(id: number, originalUrl: string, createdAt: string, totalClicks: number, code = randomCode(), name: string | null = null): Link {
   return {
     id,
     code,
+    name,
     shortUrl: `${SHORT_BASE_URL}/${code}`,
     originalUrl,
     createdAt,
@@ -105,11 +110,27 @@ export async function registerUser(name: string): Promise<RegisterUserResult> {
   return delay({ user, isNew: true });
 }
 
+// 백엔드처럼 앞뒤 공백을 지우고, 빈 문자열은 null 로 저장한다.
+function normalizeLinkName(name: string | null | undefined): string | null {
+  const trimmed = name?.trim() ?? "";
+  if (trimmed.length > LINK_NAME_MAX) throw createApiError(422, "VALIDATION_ERROR", "name");
+  return trimmed || null;
+}
+
 export async function createLink(userId: number, body: CreateLinkRequest): Promise<Link> {
   requireUser(userId);
   if (!/^https?:\/\//i.test(body.originalUrl)) throw createApiError(400, "INVALID_URL");
+  const name = normalizeLinkName(body.name);
 
-  const link = makeLink(nextLinkId++, body.originalUrl, new Date().toISOString(), 0);
+  const { customCode } = body;
+  if (customCode !== undefined) {
+    if (!CODE_PATTERN.test(customCode)) throw createApiError(400, "INVALID_CODE_FORMAT", "customCode");
+    // 예약어와 중복 코드는 백엔드처럼 둘 다 409. 코드는 전체 사용자에서 하나뿐이다.
+    const taken = [...linksByUser.values()].some((links) => links.some((link) => link.code === customCode));
+    if (RESERVED_CODES.has(customCode.toLowerCase()) || taken) throw createApiError(409, "CODE_ALREADY_EXISTS", "customCode");
+  }
+
+  const link = makeLink(nextLinkId++, body.originalUrl, new Date().toISOString(), 0, customCode, name);
   getUserLinks(userId).unshift(link);
   return delay(link);
 }
@@ -123,6 +144,14 @@ export async function listLinks(userId: number, { page = 1, pageSize = 20, sort 
   });
   const start = (page - 1) * pageSize;
   return delay({ items: sorted.slice(start, start + pageSize), page, pageSize, total: sorted.length });
+}
+
+export async function updateLink(userId: number, linkId: number, body: UpdateLinkRequest): Promise<Link> {
+  requireUser(userId);
+  const link = getUserLinks(userId).find((item) => item.id === linkId);
+  if (!link) throw createApiError(404, "LINK_NOT_FOUND");
+  link.name = normalizeLinkName(body.name);
+  return delay({ ...link });
 }
 
 export async function deleteLink(userId: number, linkId: number): Promise<void> {

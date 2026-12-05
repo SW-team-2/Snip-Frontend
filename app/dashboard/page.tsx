@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState, type ReactNode } from "react";
 
 import { AiSummarySection } from "@/components/dashboard/AiSummarySection";
 import { DeviceBrowserSection } from "@/components/dashboard/DeviceBrowserSection";
+import { LinkNameEditor } from "@/components/dashboard/LinkNameEditor";
 import { ReferrerSection } from "@/components/dashboard/ReferrerSection";
 import { SummaryCards } from "@/components/dashboard/SummaryCards";
 import { VisitTimeSection } from "@/components/dashboard/VisitTimeSection";
@@ -49,9 +50,11 @@ function NicknameGate() {
   );
 }
 
+// 별명이 있으면 별명 · 단축 URL, 없으면 단축 URL · 원본 URL
 function linkLabel(link: ShortLink) {
   const shortUrl = link.shortUrl.replace(/^https?:\/\//, "");
-  return `${shortUrl} · ${link.originalUrl}${link.status === "expired" ? " (만료)" : ""}`;
+  const label = link.name ? `${link.name} · ${shortUrl}` : `${shortUrl} · ${link.originalUrl}`;
+  return `${label}${link.status === "expired" ? " (만료)" : ""}`;
 }
 
 type LinksState = { items: ShortLink[] } | { error: string };
@@ -170,6 +173,13 @@ function Dashboard({ user }: { user: StoredUser }) {
     }
   };
 
+  // 별명을 고치면 다시 불러오지 않고 목록의 해당 링크만 바꿔 셀렉트 라벨에 바로 반영한다.
+  const handleLinkUpdated = (updated: ShortLink) => {
+    setLinksState((prev) =>
+      prev && "items" in prev ? { items: prev.items.map((link) => (link.id === updated.id ? updated : link)) } : prev,
+    );
+  };
+
   const handleDeleteLink = async () => {
     if (!selectedLink || deleting) return;
     const shortUrl = selectedLink.shortUrl.replace(/^https?:\/\//, "");
@@ -245,6 +255,9 @@ function Dashboard({ user }: { user: StoredUser }) {
                 {deleting ? "삭제 중…" : "삭제"}
               </button>
             </div>
+          )}
+          {selectedLink && (
+            <LinkNameEditor key={selectedLink.id} userId={user.id} link={selectedLink} onUpdated={handleLinkUpdated} />
           )}
           {deleteMessage && (
             <p

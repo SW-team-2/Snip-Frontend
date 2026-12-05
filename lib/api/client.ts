@@ -23,6 +23,7 @@ const DEFAULT_MESSAGES: Record<string, string> = {
   NETWORK_ERROR: "서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.",
   USER_REQUIRED: "닉네임을 다시 입력해 주세요.",
   INVALID_URL: "http 또는 https 로 시작하는 URL 을 입력해 주세요.",
+  INVALID_CODE_FORMAT: "코드는 영문, 숫자, _, - 를 사용해 4~10자로 입력해 주세요.",
   CODE_ALREADY_EXISTS: "이미 사용 중인 코드예요.",
   LINK_NOT_FOUND: "링크를 찾을 수 없어요.",
   VALIDATION_ERROR: "입력값을 확인해 주세요.",
@@ -44,7 +45,7 @@ export function getErrorMessage(error: unknown): string {
 }
 
 interface ApiFetchOptions {
-  method?: "GET" | "POST" | "DELETE";
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
   query?: Record<string, string | number | undefined>;
   userId?: number;
