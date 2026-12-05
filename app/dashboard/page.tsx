@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState, type ReactNode } from "react";
 
 import { AiSummarySection } from "@/components/dashboard/AiSummarySection";
 import { DeviceBrowserSection } from "@/components/dashboard/DeviceBrowserSection";
+import { SelectedLinkDetails } from "@/components/dashboard/SelectedLinkDetails";
 import { ReferrerSection } from "@/components/dashboard/ReferrerSection";
 import { SummaryCards } from "@/components/dashboard/SummaryCards";
 import { VisitTimeSection } from "@/components/dashboard/VisitTimeSection";
@@ -15,6 +16,7 @@ import { VisitorTypeNotice } from "@/components/user/VisitorTypeNotice";
 import { deleteLink, getErrorMessage, getLinkAnalytics, isApiError, listAllLinks } from "@/lib/api";
 import { useUser, type StoredUser } from "@/lib/user/useUser";
 import { copyText } from "@/lib/utils/clipboard";
+import { summarizeUrl } from "@/lib/utils/format";
 import type { Link as ShortLink, LinkAnalytics, VisitTimeGranularity } from "@/types/api";
 
 // 팀 합의: 실시간 활성 방문자만 5분마다 자동 갱신한다. 나머지 통계는 링크·토글을 바꿀 때만 다시 불러온다.
@@ -49,9 +51,11 @@ function NicknameGate() {
   );
 }
 
+// [별명] · 원본 주소 요약 · 단축 코드 (만료)
+// 셀렉트는 오른쪽이 잘리므로 알아보기 쉬운 별명 · 원본 주소를 앞에, 무작위 코드를 뒤에 둔다.
 function linkLabel(link: ShortLink) {
-  const shortUrl = link.shortUrl.replace(/^https?:\/\//, "");
-  return `${shortUrl} · ${link.originalUrl}${link.status === "expired" ? " (만료)" : ""}`;
+  const parts = [link.name, summarizeUrl(link.originalUrl), link.code].filter(Boolean);
+  return `${parts.join(" · ")}${link.status === "expired" ? " (만료)" : ""}`;
 }
 
 type LinksState = { items: ShortLink[] } | { error: string };
@@ -170,6 +174,13 @@ function Dashboard({ user }: { user: StoredUser }) {
     }
   };
 
+  // 별명을 고치면 다시 불러오지 않고 목록의 해당 링크만 바꿔 셀렉트 라벨에 바로 반영한다.
+  const handleLinkUpdated = (updated: ShortLink) => {
+    setLinksState((prev) =>
+      prev && "items" in prev ? { items: prev.items.map((link) => (link.id === updated.id ? updated : link)) } : prev,
+    );
+  };
+
   const handleDeleteLink = async () => {
     if (!selectedLink || deleting) return;
     const shortUrl = selectedLink.shortUrl.replace(/^https?:\/\//, "");
@@ -245,6 +256,9 @@ function Dashboard({ user }: { user: StoredUser }) {
                 {deleting ? "삭제 중…" : "삭제"}
               </button>
             </div>
+          )}
+          {selectedLink && (
+            <SelectedLinkDetails key={selectedLink.id} userId={user.id} link={selectedLink} onUpdated={handleLinkUpdated} />
           )}
           {deleteMessage && (
             <p
