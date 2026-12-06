@@ -32,18 +32,6 @@ export function formatDate(value: string): string {
   }).format(new Date(value));
 }
 
-// 만료 시각 표시용: "2026. 12. 13. 14:05"
-export function formatDateTime(value: string): string {
-  return new Intl.DateTimeFormat("ko-KR", {
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(value));
-}
-
 // 원본 주소 요약: "https://www.instagram.com/sogang_official?utm_source=x" → "instagram.com/sogang_official"
 // 스킴 · www. · 쿼리 · 프래그먼트를 떼고, maxLength 를 넘으면 … 으로 줄인다.
 export function summarizeUrl(value: string, maxLength = 30): string {

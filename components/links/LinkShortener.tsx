@@ -9,8 +9,7 @@ import { VisitorTypeNotice } from "@/components/user/VisitorTypeNotice";
 import { createLink, getErrorMessage } from "@/lib/api";
 import { useUser, type StoredUser } from "@/lib/user/useUser";
 import { copyText } from "@/lib/utils/clipboard";
-import { EXPIRY_OPTIONS, resolveExpiresAt, toLocalInputValue, type ExpiryPreset } from "@/lib/utils/expiry";
-import { formatDateTime } from "@/lib/utils/format";
+import { describeActiveExpiry, EXPIRY_OPTIONS, resolveExpiresAt, toLocalDateValue, type ExpiryPreset } from "@/lib/utils/expiry";
 import type { CreateLinkRequest, Link as ShortLink } from "@/types/api";
 
 const URL_MAX_LENGTH = 2048;
@@ -191,11 +190,11 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
           </select>
           {expiryPreset === "custom" && (
             <input
-              type="datetime-local"
+              type="date"
               form="shorten-form"
-              aria-label="만료 날짜와 시간"
+              aria-label="만료 날짜"
               value={customExpiry}
-              min={toLocalInputValue(new Date())}
+              min={toLocalDateValue(new Date())}
               onChange={(event) => setCustomExpiry(event.target.value)}
               className="rounded-full border border-line-strong bg-surface px-4 py-2 text-lg text-fg [color-scheme:light_dark] focus:border-fg focus:outline-none focus:ring-2 focus:ring-brand/20"
             />
@@ -238,7 +237,7 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
               </a>
               <p className="mt-0.5 truncate text-sm text-fg-muted">{created.originalUrl}</p>
               <p className="mt-1 text-sm text-fg-subtle">
-                {created.expiresAt ? `${formatDateTime(created.expiresAt)} 만료` : "만료 없음"}
+                {created.expiresAt ? describeActiveExpiry(created.expiresAt) : "만료 없음"}
               </p>
             </div>
             <div className="flex shrink-0 gap-2">

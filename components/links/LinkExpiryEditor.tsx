@@ -3,8 +3,14 @@
 import { useState, type KeyboardEvent, type SubmitEvent } from "react";
 
 import { getErrorMessage, updateLink } from "@/lib/api";
-import { EXPIRY_OPTIONS, resolveExpiresAt, toLocalInputValue, type ExpiryPreset } from "@/lib/utils/expiry";
-import { formatDateTime } from "@/lib/utils/format";
+import {
+  describeActiveExpiry,
+  EXPIRY_OPTIONS,
+  formatExpiryDate,
+  resolveExpiresAt,
+  toLocalDateValue,
+  type ExpiryPreset,
+} from "@/lib/utils/expiry";
 import type { Link as ShortLink } from "@/types/api";
 
 interface LinkExpiryEditorProps {
@@ -16,11 +22,11 @@ interface LinkExpiryEditorProps {
 const fieldClassName =
   "rounded-full border border-line-strong bg-surface px-4 py-2 text-base text-fg [color-scheme:light_dark] focus:border-fg focus:outline-none focus:ring-2 focus:ring-brand/20";
 
-// 수정을 열 때의 처음 선택: 만료 없음 → 없음, 아직 유효 → 지금 만료 시각(직접 선택), 이미 만료 → 7일 뒤 (연장)
+// 수정을 열 때의 처음 선택: 만료 없음 → 없음, 아직 유효 → 지금 만료 날짜(날짜 선택), 이미 만료 → 7일 뒤 (연장)
 function initialPreset(link: ShortLink): { preset: ExpiryPreset; custom: string } {
   if (!link.expiresAt) return { preset: "none", custom: "" };
   if (link.status === "expired") return { preset: "7", custom: "" };
-  return { preset: "custom", custom: toLocalInputValue(new Date(link.expiresAt)) };
+  return { preset: "custom", custom: toLocalDateValue(new Date(link.expiresAt)) };
 }
 
 // 링크 만료를 보여 주고 바로 고친다 (PATCH /api/links/{linkId} 의 expiresAt). 만료된 링크도 연장할 수 있다.
@@ -91,11 +97,11 @@ export function LinkExpiryEditor({ userId, link, onUpdated }: LinkExpiryEditorPr
           </select>
           {preset === "custom" && (
             <input
-              type="datetime-local"
+              type="date"
               value={custom}
-              min={toLocalInputValue(new Date())}
+              min={toLocalDateValue(new Date())}
               onChange={(event) => setCustom(event.target.value)}
-              aria-label="새 만료 날짜와 시간"
+              aria-label="새 만료 날짜"
               className={fieldClassName}
             />
           )}
@@ -118,9 +124,9 @@ export function LinkExpiryEditor({ userId, link, onUpdated }: LinkExpiryEditorPr
       ) : (
         <div className="flex min-w-0 items-center gap-2">
           {link.status === "expired" ? (
-            <span className="font-semibold text-danger">만료됨{link.expiresAt && ` · ${formatDateTime(link.expiresAt)}`}</span>
+            <span className="font-semibold text-danger">만료됨{link.expiresAt && ` · ${formatExpiryDate(link.expiresAt)}`}</span>
           ) : (
-            <span className="text-fg-muted">{link.expiresAt ? formatDateTime(link.expiresAt) : "없음"}</span>
+            <span className="text-fg-muted">{link.expiresAt ? describeActiveExpiry(link.expiresAt) : "없음"}</span>
           )}
           <button
             type="button"
