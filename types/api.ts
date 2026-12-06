@@ -30,6 +30,8 @@ export type LinkStatus = "active" | "expired";
 export interface Link {
   id: number;
   code: string;
+  // 대시보드에서 링크를 구분하기 위한 별명. 없으면 null.
+  name: string | null;
   shortUrl: string;
   originalUrl: string;
   createdAt: string;
@@ -41,8 +43,14 @@ export interface Link {
 // POST /api/links
 export interface CreateLinkRequest {
   originalUrl: string;
+  name?: string;
   customCode?: string;
   expiresAt?: string | null;
+}
+
+// PATCH /api/links/{linkId} — null 또는 빈 문자열이면 별명을 지운다.
+export interface UpdateLinkRequest {
+  name: string | null;
 }
 
 // GET /api/links

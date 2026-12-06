@@ -31,3 +31,16 @@ export function formatDate(value: string): string {
     day: "numeric",
   }).format(new Date(value));
 }
+
+// 원본 주소 요약: "https://www.instagram.com/sogang_official?utm_source=x" → "instagram.com/sogang_official"
+// 스킴 · www. · 쿼리 · 프래그먼트를 떼고, maxLength 를 넘으면 … 으로 줄인다.
+export function summarizeUrl(value: string, maxLength = 30): string {
+  let summary: string;
+  try {
+    const { hostname, pathname } = new URL(value);
+    summary = `${hostname.replace(/^www\./, "")}${pathname.replace(/\/+$/, "")}`;
+  } catch {
+    summary = value;
+  }
+  return summary.length > maxLength ? `${summary.slice(0, maxLength - 1)}…` : summary;
+}
