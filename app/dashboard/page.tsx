@@ -299,7 +299,7 @@ function Dashboard({ user }: { user: StoredUser }) {
                 activeVisitorsUpdatedAt={latestActive?.generatedAt ?? analytics.generatedAt}
                 activeVisitorsRefreshMinutes={ACTIVE_VISITORS_REFRESH_MS / 60_000}
               />
-              <ReferrerSection key={analytics.link.id} referrers={analytics.referrers} />
+              <ReferrerSection key={`referrer-${analytics.link.id}`} referrers={analytics.referrers} />
               <VisitTimeSection
                 visitTimes={analytics.visitTimes}
                 granularity={granularity}
@@ -307,7 +307,7 @@ function Dashboard({ user }: { user: StoredUser }) {
                 loading={isLoading}
               />
               <DeviceBrowserSection devices={analytics.devices} browsers={analytics.browsers} />
-              <AiSummarySection key={analytics.link.id} userId={user.id} linkId={analytics.link.id} />
+              <AiSummarySection key={`ai-summary-${analytics.link.id}`} userId={user.id} linkId={analytics.link.id} />
             </>
           ) : (
             isValidLinkId && <AnalyticsSkeleton />
