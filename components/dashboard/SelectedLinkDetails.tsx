@@ -1,4 +1,5 @@
 import { LinkNameEditor } from "@/components/links/LinkNameEditor";
+import { formatDateTime } from "@/lib/utils/format";
 import type { Link as ShortLink } from "@/types/api";
 
 interface SelectedLinkDetailsProps {
@@ -15,7 +16,7 @@ function ExternalIcon() {
   );
 }
 
-// 셀렉트 아래에 선택한 링크의 이름 · 원본 전체 · 단축 주소를 보여 준다.
+// 셀렉트 아래에 선택한 링크의 이름 · 원본 전체 · 단축 주소 · 만료를 보여 준다.
 // <option> 은 원본 전체를 보여 주기 어려워서 여기서 보여 주고, 이름도 이 자리에서 고친다.
 export function SelectedLinkDetails({ userId, link, onUpdated }: SelectedLinkDetailsProps) {
   return (
@@ -41,6 +42,15 @@ export function SelectedLinkDetails({ userId, link, onUpdated }: SelectedLinkDet
 
       <dt className="text-base font-medium text-fg-subtle">단축</dt>
       <dd className="min-w-0 truncate font-semibold text-fg">{link.shortUrl.replace(/^https?:\/\//, "")}</dd>
+
+      <dt className="text-base font-medium text-fg-subtle">만료</dt>
+      <dd className="min-w-0">
+        {link.status === "expired" ? (
+          <span className="font-semibold text-danger">만료됨{link.expiresAt && ` · ${formatDateTime(link.expiresAt)}`}</span>
+        ) : (
+          <span className="text-fg-muted">{link.expiresAt ? formatDateTime(link.expiresAt) : "없음"}</span>
+        )}
+      </dd>
     </dl>
   );
 }

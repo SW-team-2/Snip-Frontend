@@ -94,6 +94,12 @@ function getUserLinks(userId: number): Link[] {
   return links;
 }
 
+// 백엔드 link_status 처럼 응답할 때마다 expiresAt 으로 다시 판단한다.
+function withStatus(link: Link): Link {
+  const expired = link.expiresAt !== null && Date.parse(link.expiresAt) <= Date.now();
+  return { ...link, status: expired ? "expired" : "active" };
+}
+
 function requireUser(userId: number) {
   if (!Number.isInteger(userId) || userId <= 0) throw createApiError(401, "USER_REQUIRED");
 }
@@ -131,9 +137,14 @@ export async function createLink(userId: number, body: CreateLinkRequest): Promi
     if (RESERVED_CODES.has(customCode.toLowerCase()) || taken) throw createApiError(409, "CODE_ALREADY_EXISTS", "customCode");
   }
 
+  // 백엔드 validate_expires_at 처럼 현재 이후만 받는다.
+  const { expiresAt } = body;
+  if (expiresAt != null && !(Date.parse(expiresAt) > Date.now())) throw createApiError(422, "VALIDATION_ERROR", "expiresAt");
+
   const link = makeLink(nextLinkId++, body.originalUrl, new Date().toISOString(), 0, customCode, name);
+  link.expiresAt = expiresAt ? new Date(expiresAt).toISOString() : null;
   getUserLinks(userId).unshift(link);
-  return delay(link);
+  return delay(withStatus(link));
 }
 
 export async function listLinks(userId: number, { page = 1, pageSize = 20, sort = "createdAtDesc" }: LinkListParams = {}): Promise<LinkList> {
@@ -144,7 +155,7 @@ export async function listLinks(userId: number, { page = 1, pageSize = 20, sort 
     return sort === "createdAtAsc" ? diff : -diff;
   });
   const start = (page - 1) * pageSize;
-  return delay({ items: sorted.slice(start, start + pageSize), page, pageSize, total: sorted.length });
+  return delay({ items: sorted.slice(start, start + pageSize).map(withStatus), page, pageSize, total: sorted.length });
 }
 
 export async function updateLink(userId: number, linkId: number, body: UpdateLinkRequest): Promise<Link> {
@@ -152,7 +163,7 @@ export async function updateLink(userId: number, linkId: number, body: UpdateLin
   const link = getUserLinks(userId).find((item) => item.id === linkId);
   if (!link) throw createApiError(404, "LINK_NOT_FOUND");
   link.name = normalizeLinkName(body.name);
-  return delay({ ...link });
+  return delay(withStatus(link));
 }
 
 export async function deleteLink(userId: number, linkId: number): Promise<void> {
@@ -194,7 +205,7 @@ export async function getLinkAnalytics(userId: number, linkId: number, granulari
       : ["월", "화", "수", "목", "금", "토", "일"];
 
   return delay({
-    link,
+    link: withStatus(link),
     generatedAt: new Date().toISOString(),
     summary: {
       totalClicks: { value: sum(clicksTrend), changeRate: Math.round((random() * 60 - 20) * 100) / 100, trend: clicksTrend },
