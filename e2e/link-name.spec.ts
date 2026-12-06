@@ -17,11 +17,11 @@ async function shorten(page: Page, { originalUrl, customCode }: { originalUrl: s
   await page.getByRole("button", { name: "URL 단축하기" }).click();
 }
 
-test("코드를 정해 단축하고 결과 카드에서 별명을 붙이면 대시보드 목록에도 보인다", async ({ page }) => {
+test("코드를 정해 단축하고 결과 카드에서 이름을 붙이면 대시보드 목록에도 보인다", async ({ page }) => {
   const originalUrl = "https://example.com/e2e/custom-code";
 
   await page.goto("/links");
-  await enterWithNickname(page, "e2e별명");
+  await enterWithNickname(page, "e2e이름");
   // 첫 화면에는 URL 입력칸만 있고 코드 입력칸은 접혀 있다.
   await expect(page.getByRole("textbox", { name: "단축 코드 직접 정하기" })).toHaveCount(0);
   await shorten(page, { originalUrl, customCode: "notice_01" });
@@ -34,8 +34,8 @@ test("코드를 정해 단축하고 결과 카드에서 별명을 붙이면 대�
   await expect(page.getByRole("textbox", { name: "단축할 URL" })).toHaveValue("");
   await expect(page.getByRole("textbox", { name: "단축 코드 직접 정하기" })).toHaveValue("");
 
-  // 결과 카드에 별명 입력칸이 열려 있다. Enter 로 저장
-  const nameInput = page.getByRole("textbox", { name: "링크 별명" });
+  // 결과 카드에 이름 입력칸이 열려 있다. Enter 로 저장
+  const nameInput = page.getByRole("textbox", { name: "링크 이름" });
   await expect(nameInput).toBeVisible();
   await nameInput.fill("학교 공지");
   await nameInput.press("Enter");
@@ -63,41 +63,41 @@ test("이미 사용 중인 코드로 다시 단축하면 중복 안내가 보인
   await expect(page.getByRole("textbox", { name: "단축 코드 직접 정하기" })).toHaveValue("dup-code");
 });
 
-test("대시보드에서 별명을 수정하면 링크 목록 라벨에 바로 반영된다", async ({ page }) => {
+test("대시보드에서 이름을 수정하면 링크 목록 라벨에 바로 반영된다", async ({ page }) => {
   await page.goto("/dashboard");
   await enterWithNickname(page, "e2e대시보드");
 
   const linkSelect = page.getByRole("combobox", { name: "분석할 링크" });
   await expect(linkSelect).toBeVisible();
-  // mock 샘플 링크 중 가장 최근 링크(별명 없음)가 선택된다. 라벨은 원본 주소 요약 · 단축 코드
+  // mock 샘플 링크 중 가장 최근 링크(이름 없음)가 선택된다. 라벨은 원본 주소 요약 · 단축 코드
   const selectedWithoutName = page.getByRole("option", { name: /^sogang\.ac\.kr\/ko\/news · [A-Za-z0-9]{6}$/, selected: true });
   await expect(selectedWithoutName).toHaveCount(1);
 
-  // 상세 줄: 별명이 없다는 표시, 원본 전체 주소(새 탭), 단축 주소
-  await expect(page.getByText("별명 없음")).toBeVisible();
+  // 상세 줄: 이름이 없다는 표시, 원본 전체 주소(새 탭), 단축 주소
+  await expect(page.getByText("이름 없음")).toBeVisible();
   const originalLink = page.getByRole("link", { name: "https://www.sogang.ac.kr/ko/news" });
   await expect(originalLink).toHaveAttribute("href", "https://www.sogang.ac.kr/ko/news");
   await expect(originalLink).toHaveAttribute("target", "_blank");
   await expect(page.getByText(/^snip\.example\.com\/[A-Za-z0-9]{6}$/)).toBeVisible();
 
   // Enter 로 저장
-  await page.getByRole("button", { name: "별명 수정" }).click();
-  await page.getByRole("textbox", { name: "링크 별명" }).fill("학교 소식");
-  await page.getByRole("textbox", { name: "링크 별명" }).press("Enter");
+  await page.getByRole("button", { name: "링크 이름 수정" }).click();
+  await page.getByRole("textbox", { name: "링크 이름" }).fill("학교 소식");
+  await page.getByRole("textbox", { name: "링크 이름" }).press("Enter");
   await expect(page.getByRole("option", { name: /^학교 소식 · sogang\.ac\.kr\/ko\/news · [A-Za-z0-9]{6}$/, selected: true })).toHaveCount(1);
   await expect(page.getByText("학교 소식", { exact: true })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "링크 별명" })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "링크 이름" })).toHaveCount(0);
 
   // Esc 는 저장하지 않고 닫는다.
-  await page.getByRole("button", { name: "별명 수정" }).click();
-  await page.getByRole("textbox", { name: "링크 별명" }).fill("저장 안 함");
-  await page.getByRole("textbox", { name: "링크 별명" }).press("Escape");
-  await expect(page.getByRole("textbox", { name: "링크 별명" })).toHaveCount(0);
+  await page.getByRole("button", { name: "링크 이름 수정" }).click();
+  await page.getByRole("textbox", { name: "링크 이름" }).fill("저장 안 함");
+  await page.getByRole("textbox", { name: "링크 이름" }).press("Escape");
+  await expect(page.getByRole("textbox", { name: "링크 이름" })).toHaveCount(0);
   await expect(page.getByRole("option", { name: /^학교 소식 · /, selected: true })).toHaveCount(1);
 
-  // 비우고 저장하면 별명이 지워지고 원래 라벨로 돌아간다.
-  await page.getByRole("button", { name: "별명 수정" }).click();
-  await page.getByRole("textbox", { name: "링크 별명" }).fill("");
-  await page.getByRole("textbox", { name: "링크 별명" }).press("Enter");
+  // 비우고 저장하면 이름이 지워지고 원래 라벨로 돌아간다.
+  await page.getByRole("button", { name: "링크 이름 수정" }).click();
+  await page.getByRole("textbox", { name: "링크 이름" }).fill("");
+  await page.getByRole("textbox", { name: "링크 이름" }).press("Enter");
   await expect(selectedWithoutName).toHaveCount(1);
 });

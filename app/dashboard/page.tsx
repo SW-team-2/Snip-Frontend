@@ -51,8 +51,8 @@ function NicknameGate() {
   );
 }
 
-// [별명] · 원본 주소 요약 · 단축 코드 (만료)
-// 셀렉트는 오른쪽이 잘리므로 알아보기 쉬운 별명 · 원본 주소를 앞에, 무작위 코드를 뒤에 둔다.
+// [이름] · 원본 주소 요약 · 단축 코드 (만료)
+// 셀렉트는 오른쪽이 잘리므로 알아보기 쉬운 이름 · 원본 주소를 앞에, 무작위 코드를 뒤에 둔다.
 function linkLabel(link: ShortLink) {
   const parts = [link.name, summarizeUrl(link.originalUrl), link.code].filter(Boolean);
   return `${parts.join(" · ")}${link.status === "expired" ? " (만료)" : ""}`;
@@ -174,7 +174,7 @@ function Dashboard({ user }: { user: StoredUser }) {
     }
   };
 
-  // 별명을 고치면 다시 불러오지 않고 목록의 해당 링크만 바꿔 셀렉트 라벨에 바로 반영한다.
+  // 이름을 고치면 다시 불러오지 않고 목록의 해당 링크만 바꿔 셀렉트 라벨에 바로 반영한다.
   const handleLinkUpdated = (updated: ShortLink) => {
     setLinksState((prev) =>
       prev && "items" in prev ? { items: prev.items.map((link) => (link.id === updated.id ? updated : link)) } : prev,

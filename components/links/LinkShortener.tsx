@@ -58,7 +58,7 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
     }
 
     // 코드는 입력했을 때만 보낸다. 비우면 서버가 자동으로 만든다.
-    // 별명은 단축 뒤 결과 카드에서 붙인다 (첫 화면 입력칸을 URL 하나로 유지).
+    // 이름은 단축 뒤 결과 카드에서 붙인다 (첫 화면 입력칸을 URL 하나로 유지).
     const body: CreateLinkRequest = { originalUrl };
     if (trimmedCode) body.customCode = trimmedCode;
 
@@ -126,8 +126,8 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
       {/* 코드 입력칸은 둥근 입력창 밖에 두되 form 속성으로 같은 폼에 묶어 Enter 로도 단축되게 한다. */}
       <div className="mt-3 flex w-full max-w-4xl flex-col items-center">
         {codeOpen ? (
-          <div className="flex w-full max-w-sm flex-col text-left">
-            <label htmlFor="link-custom-code" className="mb-1.5 block px-2 text-sm font-medium text-fg">
+          <div className="flex w-full max-w-md flex-col text-left">
+            <label htmlFor="link-custom-code" className="mb-2 block px-2 text-lg font-medium text-fg">
               단축 코드 직접 정하기
             </label>
             <input
@@ -143,9 +143,9 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
               spellCheck={false}
               aria-describedby="link-custom-code-hint"
               placeholder="예: notice"
-              className="w-full rounded-full border border-line-strong bg-surface px-5 py-3 text-sm text-fg placeholder:text-fg-subtle focus:border-fg focus:outline-none focus:ring-2 focus:ring-brand/20"
+              className="w-full rounded-full border border-line-strong bg-surface px-6 py-3.5 text-lg text-fg placeholder:text-fg-subtle focus:border-fg focus:outline-none focus:ring-2 focus:ring-brand/20"
             />
-            <p id="link-custom-code-hint" className="mt-1.5 px-2 text-[13px] text-fg-subtle">
+            <p id="link-custom-code-hint" className="mt-2 px-2 text-base text-fg-subtle">
               영문 · 숫자 · _ · - 4~10자. 비우면 자동으로 만들어요.
             </p>
           </div>
@@ -153,7 +153,7 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
           <button
             type="button"
             onClick={() => setCodeOpen(true)}
-            className="rounded-full px-3 py-1.5 text-sm text-fg-subtle underline-offset-4 transition-colors hover:text-fg hover:underline"
+            className="rounded-full px-4 py-2 text-lg font-medium text-fg-muted underline-offset-4 transition-colors hover:text-fg hover:underline"
           >
             단축 코드 직접 정하기
           </button>
@@ -168,6 +168,21 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
 
       {created && (
         <article aria-live="polite" className="panel mt-8 flex w-full max-w-3xl flex-col gap-4 rounded-xl px-6 py-5 text-left">
+          {/* 단축 직후 이름 입력칸을 카드 맨 위에 열어 둔다. 저장하면 이 자리가 링크의 제목처럼 보인다 (대시보드 라벨도 이름이 맨 앞). */}
+          <div className="flex flex-col gap-2 border-b border-line pb-4 text-lg sm:flex-row sm:items-center sm:gap-4">
+            <span className="shrink-0 font-medium text-fg">이름</span>
+            <div className="min-w-0 flex-1">
+              <LinkNameEditor
+                key={created.id}
+                userId={user.id}
+                link={created}
+                onUpdated={setCreated}
+                defaultEditing={created.name === null}
+                placeholder="예: 학교 공지 · 붙여 두면 대시보드에서 찾기 쉬워요"
+                nameClassName="text-2xl font-bold tracking-tight text-fg"
+              />
+            </div>
+          </div>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
               <a
@@ -194,20 +209,6 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
               >
                 대시보드에서 보기
               </Link>
-            </div>
-          </div>
-          {/* 단축 직후 별명 입력칸을 열어 두어, 첫 화면은 단순하게 두면서도 별명을 붙이기 쉽게 한다. */}
-          <div className="flex flex-col gap-1.5 border-t border-line pt-4 text-sm sm:flex-row sm:items-center sm:gap-3">
-            <span className="shrink-0 font-medium text-fg">별명</span>
-            <div className="min-w-0 flex-1">
-              <LinkNameEditor
-                key={created.id}
-                userId={user.id}
-                link={created}
-                onUpdated={setCreated}
-                defaultEditing={created.name === null}
-                placeholder="예: 학교 공지 · 붙여 두면 대시보드에서 찾기 쉬워요"
-              />
             </div>
           </div>
         </article>
