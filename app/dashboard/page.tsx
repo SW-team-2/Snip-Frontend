@@ -181,6 +181,12 @@ function Dashboard({ user }: { user: StoredUser }) {
     );
   };
 
+  // 링크 목록과 선택한 링크의 통계를 다시 불러온다. 다시 받는 동안 보던 통계는 그대로 보여 준다.
+  const handleRefresh = () => {
+    setLinksRetry((n) => n + 1);
+    setAnalyticsRetry((n) => n + 1);
+  };
+
   const handleDeleteLink = async () => {
     if (!selectedLink || deleting) return;
     const shortUrl = selectedLink.shortUrl.replace(/^https?:\/\//, "");
@@ -216,7 +222,7 @@ function Dashboard({ user }: { user: StoredUser }) {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 pb-8 pt-2 lg:px-10">
       <div className="-mb-2 flex flex-wrap items-end justify-between gap-4">
-        {/* 선택한 링크 길이에 따라 셀렉트·복사·삭제 버튼 위치가 흔들리지 않도록 남는 너비를 차지한다. */}
+        {/* 선택한 링크 길이에 따라 셀렉트·새로고침·복사·삭제 버튼 위치가 흔들리지 않도록 남는 너비를 차지한다. */}
         <div className="min-w-0 flex-1">
           <p className="mb-2 text-lg font-semibold text-fg-subtle">Analytics</p>
           <h1 className="mb-5 text-3xl font-semibold tracking-tight text-fg">분석하려는 링크를 선택하세요.</h1>
@@ -237,6 +243,18 @@ function Dashboard({ user }: { user: StoredUser }) {
                   </option>
                 ))}
               </select>
+              <button
+                type="button"
+                onClick={handleRefresh}
+                disabled={isLoading}
+                aria-label="링크 목록과 통계 새로고침"
+                title="새로고침"
+                className="shrink-0 rounded-full border border-line-strong bg-surface p-3 text-fg transition-colors hover:border-fg disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className={`size-4 ${isLoading ? "animate-spin" : ""}`}>
+                  <path d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89M13.5 2.5v3h-3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
               <button
                 type="button"
                 onClick={handleCopyLink}
