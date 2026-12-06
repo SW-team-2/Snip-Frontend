@@ -50,3 +50,33 @@ test("직접 선택에서 날짜를 비우면 단축하지 않고 안내한다",
   await expect(page.getByRole("alert")).toHaveText("만료 날짜와 시간을 선택해 주세요.");
   await expect(page.getByRole("link", { name: "대시보드에서 보기" })).toHaveCount(0);
 });
+
+test("대시보드에서 만료를 정하고 다시 없앨 수 있다", async ({ page }) => {
+  await page.goto("/dashboard");
+  await enterWithNickname(page, "e2e만료수정");
+  await expect(page.getByRole("combobox", { name: "분석할 링크" })).toBeVisible();
+
+  // mock 샘플 링크는 만료가 없다.
+  const expiryButton = page.getByRole("button", { name: "만료 수정" });
+  await expect(page.getByText("없음", { exact: true })).toBeVisible();
+
+  // 7일 뒤로 저장
+  await expiryButton.click();
+  await page.getByRole("combobox", { name: "만료 변경" }).selectOption("7");
+  await page.getByRole("button", { name: "저장" }).click();
+  await expect(page.getByText(/^\d{4}\. \d{1,2}\. \d{1,2}\. \d{2}:\d{2}$/)).toBeVisible();
+
+  // 직접 선택을 비워 저장하면 안내만 하고 그대로 둔다.
+  await expiryButton.click();
+  await page.getByRole("combobox", { name: "만료 변경" }).selectOption("custom");
+  await page.getByLabel("새 만료 날짜와 시간").fill("");
+  await page.getByRole("button", { name: "저장" }).click();
+  await expect(page.getByRole("alert")).toHaveText("만료 날짜와 시간을 선택해 주세요.");
+  await page.getByRole("button", { name: "취소" }).click();
+
+  // 만료 없음으로 되돌린다.
+  await expiryButton.click();
+  await page.getByRole("combobox", { name: "만료 변경" }).selectOption("none");
+  await page.getByRole("button", { name: "저장" }).click();
+  await expect(page.getByText("없음", { exact: true })).toBeVisible();
+});

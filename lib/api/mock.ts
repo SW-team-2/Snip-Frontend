@@ -124,6 +124,14 @@ function normalizeLinkName(name: string | null | undefined): string | null {
   return trimmed || null;
 }
 
+// 백엔드 validate_expires_at 처럼 현재 이후만 받는다. null · 생략은 만료 없음.
+function normalizeExpiresAt(expiresAt: string | null | undefined): string | null {
+  if (expiresAt == null) return null;
+  const time = Date.parse(expiresAt);
+  if (!(time > Date.now())) throw createApiError(422, "VALIDATION_ERROR", "expiresAt");
+  return new Date(time).toISOString();
+}
+
 export async function createLink(userId: number, body: CreateLinkRequest): Promise<Link> {
   requireUser(userId);
   if (!/^https?:\/\//i.test(body.originalUrl)) throw createApiError(400, "INVALID_URL");
@@ -137,12 +145,10 @@ export async function createLink(userId: number, body: CreateLinkRequest): Promi
     if (RESERVED_CODES.has(customCode.toLowerCase()) || taken) throw createApiError(409, "CODE_ALREADY_EXISTS", "customCode");
   }
 
-  // 백엔드 validate_expires_at 처럼 현재 이후만 받는다.
-  const { expiresAt } = body;
-  if (expiresAt != null && !(Date.parse(expiresAt) > Date.now())) throw createApiError(422, "VALIDATION_ERROR", "expiresAt");
+  const expiresAt = normalizeExpiresAt(body.expiresAt);
 
   const link = makeLink(nextLinkId++, body.originalUrl, new Date().toISOString(), 0, customCode, name);
-  link.expiresAt = expiresAt ? new Date(expiresAt).toISOString() : null;
+  link.expiresAt = expiresAt;
   getUserLinks(userId).unshift(link);
   return delay(withStatus(link));
 }
@@ -162,7 +168,14 @@ export async function updateLink(userId: number, linkId: number, body: UpdateLin
   requireUser(userId);
   const link = getUserLinks(userId).find((item) => item.id === linkId);
   if (!link) throw createApiError(404, "LINK_NOT_FOUND");
-  link.name = normalizeLinkName(body.name);
+  // 백엔드처럼 보낸 필드만 바꾸고, 둘 다 없으면 422. 검증이 모두 끝난 뒤 저장한다.
+  const hasName = "name" in body;
+  const hasExpiry = "expiresAt" in body;
+  if (!hasName && !hasExpiry) throw createApiError(422, "VALIDATION_ERROR");
+  const name = hasName ? normalizeLinkName(body.name) : link.name;
+  const expiresAt = hasExpiry ? normalizeExpiresAt(body.expiresAt) : link.expiresAt;
+  link.name = name;
+  link.expiresAt = expiresAt;
   return delay(withStatus(link));
 }
 

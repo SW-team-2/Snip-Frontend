@@ -48,9 +48,10 @@ export interface CreateLinkRequest {
   expiresAt?: string | null;
 }
 
-// PATCH /api/links/{linkId} — null 또는 빈 문자열이면 이름을 지운다.
+// PATCH /api/links/{linkId} — 보낸 필드만 바꾼다. name 이 null · 빈 문자열이면 이름을, expiresAt 이 null 이면 만료를 지운다.
 export interface UpdateLinkRequest {
-  name: string | null;
+  name?: string | null;
+  expiresAt?: string | null;
 }
 
 // GET /api/links
