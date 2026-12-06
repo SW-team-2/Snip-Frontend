@@ -48,7 +48,8 @@ test("날짜 선택에서 날짜를 비우면 단축하지 않고 안내한다",
   await page.getByRole("textbox", { name: "단축할 URL" }).fill("https://example.com/e2e/custom-expiry");
   await page.getByRole("button", { name: "URL 단축하기" }).click();
 
-  await expect(page.getByRole("alert")).toHaveText("만료 날짜를 선택해 주세요.");
+  // Next.js route announcer 도 role="alert" 라 문구로 좁힌다.
+  await expect(page.getByRole("alert").filter({ hasText: "만료 날짜를 선택해 주세요." })).toBeVisible();
   await expect(page.getByRole("link", { name: "대시보드에서 보기" })).toHaveCount(0);
 });
 
@@ -72,7 +73,8 @@ test("대시보드에서 만료를 정하고 다시 없앨 수 있다", async ({
   await page.getByRole("combobox", { name: "만료 변경" }).selectOption("custom");
   await page.getByLabel("새 만료 날짜").fill("");
   await page.getByRole("button", { name: "저장" }).click();
-  await expect(page.getByRole("alert")).toHaveText("만료 날짜를 선택해 주세요.");
+  // Next.js route announcer 도 role="alert" 라 문구로 좁힌다.
+  await expect(page.getByRole("alert").filter({ hasText: "만료 날짜를 선택해 주세요." })).toBeVisible();
   await page.getByRole("button", { name: "취소" }).click();
 
   // 만료 없음으로 되돌린다.
