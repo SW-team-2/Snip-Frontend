@@ -9,7 +9,7 @@ import { VisitorTypeNotice } from "@/components/user/VisitorTypeNotice";
 import { createLink, getErrorMessage } from "@/lib/api";
 import { useUser, type StoredUser } from "@/lib/user/useUser";
 import { copyText } from "@/lib/utils/clipboard";
-import { formatDateTime } from "@/lib/utils/format";
+import { describeActiveExpiry, EXPIRY_OPTIONS, resolveExpiresAt, toLocalDateValue, type ExpiryPreset } from "@/lib/utils/expiry";
 import type { CreateLinkRequest, Link as ShortLink } from "@/types/api";
 
 const URL_MAX_LENGTH = 2048;
@@ -26,32 +26,6 @@ function validateUrl(value: string): string | null {
     // 아래 메시지로 처리
   }
   return "http:// 또는 https:// 로 시작하는 URL을 입력해 주세요."; // NOSONAR: 사용자 안내 문구일 뿐 http 통신 코드가 아님
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const EXPIRY_OPTIONS = [
-  { value: "none", label: "만료 없음" },
-  { value: "1", label: "1일 뒤" },
-  { value: "7", label: "7일 뒤" },
-  { value: "30", label: "30일 뒤" },
-  { value: "custom", label: "직접 선택" },
-] as const;
-type ExpiryPreset = (typeof EXPIRY_OPTIONS)[number]["value"];
-
-// datetime-local 값 형식 (로컬 시각): "2026-12-13T14:05"
-function toLocalInputValue(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-// 선택한 만료를 UTC ISO 로 바꾼다. 만료 없음 → null. 직접 선택이 비었거나 지난 시각이면 오류 문구.
-function resolveExpiresAt(preset: ExpiryPreset, customValue: string): { expiresAt: string | null; error: string | null } {
-  if (preset === "none") return { expiresAt: null, error: null };
-  if (preset !== "custom") return { expiresAt: new Date(Date.now() + Number(preset) * DAY_MS).toISOString(), error: null };
-  const time = customValue ? new Date(customValue).getTime() : Number.NaN;
-  if (Number.isNaN(time)) return { expiresAt: null, error: "만료 날짜와 시간을 선택해 주세요." };
-  if (time <= Date.now()) return { expiresAt: null, error: "만료 시각은 지금 이후로 선택해 주세요." };
-  return { expiresAt: new Date(time).toISOString(), error: null };
 }
 
 // 코드는 선택 항목이라 비어 있으면 통과시킨다.
@@ -216,11 +190,11 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
           </select>
           {expiryPreset === "custom" && (
             <input
-              type="datetime-local"
+              type="date"
               form="shorten-form"
-              aria-label="만료 날짜와 시간"
+              aria-label="만료 날짜"
               value={customExpiry}
-              min={toLocalInputValue(new Date())}
+              min={toLocalDateValue(new Date())}
               onChange={(event) => setCustomExpiry(event.target.value)}
               className="rounded-full border border-line-strong bg-surface px-4 py-2 text-lg text-fg [color-scheme:light_dark] focus:border-fg focus:outline-none focus:ring-2 focus:ring-brand/20"
             />
@@ -263,7 +237,7 @@ function ShortenForm({ user, onChangeUser }: { user: StoredUser; onChangeUser: (
               </a>
               <p className="mt-0.5 truncate text-sm text-fg-muted">{created.originalUrl}</p>
               <p className="mt-1 text-sm text-fg-subtle">
-                {created.expiresAt ? `${formatDateTime(created.expiresAt)} 만료` : "만료 없음"}
+                {created.expiresAt ? describeActiveExpiry(created.expiresAt) : "만료 없음"}
               </p>
             </div>
             <div className="flex shrink-0 gap-2">
