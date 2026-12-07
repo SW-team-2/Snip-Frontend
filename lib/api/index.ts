@@ -9,6 +9,7 @@ import type {
   LinkSort,
   LinkSummary,
   RegisterUserResult,
+  UpdateLinkRequest,
   User,
   VisitTimeGranularity,
 } from "@/types/api";
@@ -48,6 +49,12 @@ export async function listAllLinks(userId: number, sort: LinkSort = "createdAtDe
     items.push(...result.items);
     if (result.items.length === 0 || items.length >= result.total) return items;
   }
+}
+
+// 지금은 이름만 바꿀 수 있다. 남의 링크·없는 링크·삭제된 링크는 모두 404.
+export function updateLink(userId: number, linkId: number, body: UpdateLinkRequest): Promise<Link> {
+  if (USE_MOCK) return mock.updateLink(userId, linkId, body);
+  return apiFetch<Link>(`/api/links/${linkId}`, { method: "PATCH", body, userId });
 }
 
 // 204 본문 없음. 남의 링크·없는 링크·이미 삭제된 링크는 모두 404.

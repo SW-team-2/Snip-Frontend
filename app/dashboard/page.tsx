@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState, type ReactNode } from "react";
 
 import { AiSummarySection } from "@/components/dashboard/AiSummarySection";
 import { DeviceBrowserSection } from "@/components/dashboard/DeviceBrowserSection";
+import { SelectedLinkDetails } from "@/components/dashboard/SelectedLinkDetails";
 import { ReferrerSection } from "@/components/dashboard/ReferrerSection";
 import { SummaryCards } from "@/components/dashboard/SummaryCards";
 import { VisitTimeSection } from "@/components/dashboard/VisitTimeSection";
@@ -15,6 +16,7 @@ import { VisitorTypeNotice } from "@/components/user/VisitorTypeNotice";
 import { deleteLink, getErrorMessage, getLinkAnalytics, isApiError, listAllLinks } from "@/lib/api";
 import { useUser, type StoredUser } from "@/lib/user/useUser";
 import { copyText } from "@/lib/utils/clipboard";
+import { summarizeUrl } from "@/lib/utils/format";
 import type { Link as ShortLink, LinkAnalytics, VisitTimeGranularity } from "@/types/api";
 
 // 팀 합의: 실시간 활성 방문자만 5분마다 자동 갱신한다. 나머지 통계는 링크·토글을 바꿀 때만 다시 불러온다.
@@ -49,9 +51,11 @@ function NicknameGate() {
   );
 }
 
+// [이름] · 원본 주소 요약 · 단축 코드 (만료)
+// 셀렉트는 오른쪽이 잘리므로 알아보기 쉬운 이름 · 원본 주소를 앞에, 무작위 코드를 뒤에 둔다.
 function linkLabel(link: ShortLink) {
-  const shortUrl = link.shortUrl.replace(/^https?:\/\//, "");
-  return `${shortUrl} · ${link.originalUrl}${link.status === "expired" ? " (만료)" : ""}`;
+  const parts = [link.name, summarizeUrl(link.originalUrl), link.code].filter(Boolean);
+  return `${parts.join(" · ")}${link.status === "expired" ? " (만료)" : ""}`;
 }
 
 type LinksState = { items: ShortLink[] } | { error: string };
@@ -170,6 +174,19 @@ function Dashboard({ user }: { user: StoredUser }) {
     }
   };
 
+  // 이름을 고치면 다시 불러오지 않고 목록의 해당 링크만 바꿔 셀렉트 라벨에 바로 반영한다.
+  const handleLinkUpdated = (updated: ShortLink) => {
+    setLinksState((prev) =>
+      prev && "items" in prev ? { items: prev.items.map((link) => (link.id === updated.id ? updated : link)) } : prev,
+    );
+  };
+
+  // 링크 목록과 선택한 링크의 통계를 다시 불러온다. 다시 받는 동안 보던 통계는 그대로 보여 준다.
+  const handleRefresh = () => {
+    setLinksRetry((n) => n + 1);
+    setAnalyticsRetry((n) => n + 1);
+  };
+
   const handleDeleteLink = async () => {
     if (!selectedLink || deleting) return;
     const shortUrl = selectedLink.shortUrl.replace(/^https?:\/\//, "");
@@ -205,7 +222,7 @@ function Dashboard({ user }: { user: StoredUser }) {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 pb-8 pt-2 lg:px-10">
       <div className="-mb-2 flex flex-wrap items-end justify-between gap-4">
-        {/* 선택한 링크 길이에 따라 셀렉트·복사·삭제 버튼 위치가 흔들리지 않도록 남는 너비를 차지한다. */}
+        {/* 선택한 링크 길이에 따라 셀렉트·새로고침·복사·삭제 버튼 위치가 흔들리지 않도록 남는 너비를 차지한다. */}
         <div className="min-w-0 flex-1">
           <p className="mb-2 text-lg font-semibold text-fg-subtle">Analytics</p>
           <h1 className="mb-5 text-3xl font-semibold tracking-tight text-fg">분석하려는 링크를 선택하세요.</h1>
@@ -228,6 +245,18 @@ function Dashboard({ user }: { user: StoredUser }) {
               </select>
               <button
                 type="button"
+                onClick={handleRefresh}
+                disabled={isLoading}
+                aria-label="링크 목록과 통계 새로고침"
+                title="새로고침"
+                className="shrink-0 rounded-full border border-line-strong bg-surface p-3 text-fg transition-colors hover:border-fg disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className={`size-4 ${isLoading ? "animate-spin" : ""}`}>
+                  <path d="M13.5 8a5.5 5.5 0 1 1-1.61-3.89M13.5 2.5v3h-3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              <button
+                type="button"
                 onClick={handleCopyLink}
                 disabled={!selectedLink}
                 aria-label="선택한 링크의 단축 주소 복사"
@@ -245,6 +274,9 @@ function Dashboard({ user }: { user: StoredUser }) {
                 {deleting ? "삭제 중…" : "삭제"}
               </button>
             </div>
+          )}
+          {selectedLink && (
+            <SelectedLinkDetails key={selectedLink.id} userId={user.id} link={selectedLink} onUpdated={handleLinkUpdated} />
           )}
           {deleteMessage && (
             <p
@@ -299,7 +331,7 @@ function Dashboard({ user }: { user: StoredUser }) {
                 activeVisitorsUpdatedAt={latestActive?.generatedAt ?? analytics.generatedAt}
                 activeVisitorsRefreshMinutes={ACTIVE_VISITORS_REFRESH_MS / 60_000}
               />
-              <ReferrerSection key={analytics.link.id} referrers={analytics.referrers} />
+              <ReferrerSection key={`referrer-${analytics.link.id}`} referrers={analytics.referrers} />
               <VisitTimeSection
                 visitTimes={analytics.visitTimes}
                 granularity={granularity}
@@ -307,7 +339,7 @@ function Dashboard({ user }: { user: StoredUser }) {
                 loading={isLoading}
               />
               <DeviceBrowserSection devices={analytics.devices} browsers={analytics.browsers} />
-              <AiSummarySection key={analytics.link.id} userId={user.id} linkId={analytics.link.id} />
+              <AiSummarySection key={`ai-summary-${analytics.link.id}`} userId={user.id} linkId={analytics.link.id} />
             </>
           ) : (
             isValidLinkId && <AnalyticsSkeleton />
