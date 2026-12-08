@@ -11,6 +11,8 @@
 환경변수
 - DISCORD_WEBHOOK_URL (필수) Jenkins Credentials 'discord-ci-webhook' 에서 주입
 - JOB_NAME, BUILD_NUMBER, BUILD_URL, CI_BRANCH, GIT_COMMIT (선택) 메시지에 표시
+
+--poll-trigger: 빌드가 웹훅이 아니라 pollSCM 으로 시작됐음을 알린다 (분석 파일 없이)
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ EMBED_TOTAL_MAX = 6000
 
 COLOR_FAILURE = 0xE5534B
 COLOR_NO_ANALYSIS = 0x9E9E9E
+COLOR_POLL_TRIGGER = 0xF2C94C
 NO_MENTIONS = {"parse": []}
 TIMEOUT_SECONDS = 10
 MAX_RETRY_WAIT = 5.0
@@ -164,6 +167,36 @@ def build_embed(analysis: dict[str, Any], env: dict[str, str] | None = None) -> 
     return _fit_total(embed)
 
 
+def build_poll_embed(env: dict[str, str] | None = None) -> dict[str, Any]:
+    """빌드가 GitHub 웹훅이 아니라 pollSCM 으로 시작됐다는 알림 (백엔드 #148 과 같음).
+
+    빌드는 정상 진행 중이다. 웹훅이 push 를 전달하지 못했다는 신호이므로 점검을 요청한다.
+    """
+    env = os.environ if env is None else env
+    build = env.get("BUILD_NUMBER", "?")
+    branch = env.get("CI_BRANCH", "")
+    commit = env.get("GIT_COMMIT", "")[:7]
+    build_url = env.get("BUILD_URL", "")
+
+    embed: dict[str, Any] = {
+        "title": _cut(
+            f"웹훅 대신 폴링으로 빌드 시작: {env.get('JOB_NAME', 'jenkins')} #{build}", TITLE_MAX
+        ),
+        "color": COLOR_POLL_TRIGGER,
+        "description": (
+            "GitHub 웹훅이 이 push 를 Jenkins 에 전달하지 못해 **주기 폴링(pollSCM)** 으로 빌드를 시작했습니다.\n"
+            "빌드는 그대로 진행됩니다. 웹훅이 끊긴 상태일 수 있으니 GitHub 레포 "
+            "Settings → Webhooks → Recent Deliveries 를 확인해 주세요."
+        ),
+    }
+    if build_url.startswith(("http://", "https://")):
+        embed["url"] = build_url
+    where = " · ".join(x for x in (branch, commit) if x)
+    if where:
+        embed["fields"] = [{"name": "브랜치 · 커밋", "value": _cut(escape_md(where), 200)}]
+    return _fit_total(embed)
+
+
 def _embed_size(embed: dict[str, Any]) -> int:
     size = len(embed.get("title", "")) + len(embed.get("description", ""))
     size += len(embed.get("footer", {}).get("text", ""))
@@ -232,24 +265,36 @@ def _retry_after(exc: urllib.error.HTTPError) -> float:
 
 def main(argv: list[str] | None = None, *, opener: Opener = _default_opener) -> int:
     parser = argparse.ArgumentParser(description="CI 실패 분석 결과를 Discord 로 보낸다")
-    parser.add_argument("analysis_file", help="analyze_failure.py 가 만든 JSON")
+    parser.add_argument("analysis_file", nargs="?", help="analyze_failure.py 가 만든 JSON")
+    parser.add_argument(
+        "--poll-trigger", action="store_true", help="웹훅 대신 폴링으로 빌드가 시작됐음을 알린다"
+    )
     args = parser.parse_args(argv)
-
-    try:
-        analysis = json.loads(Path(args.analysis_file).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        analysis = {"ok": False, "error": f"분석 결과 파일을 읽지 못했습니다: {exc}"}
+    if not args.analysis_file and not args.poll_trigger:
+        parser.error("analysis_file 또는 --poll-trigger 가 필요합니다")
 
     webhook_url = os.environ.get("DISCORD_WEBHOOK_URL", "")
     if not webhook_url:
         print("DISCORD_WEBHOOK_URL 이 없어 보고를 건너뜁니다", file=sys.stderr)
         return 0
+
+    if args.poll_trigger:
+        embed = build_poll_embed()
+        done = "Discord 로 폴링 시작(웹훅 미전달)을 알렸습니다"
+    else:
+        try:
+            analysis = json.loads(Path(args.analysis_file).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            analysis = {"ok": False, "error": f"분석 결과 파일을 읽지 못했습니다: {exc}"}
+        embed = build_embed(analysis)
+        done = "Discord 로 실패 분석을 보냈습니다"
+
     try:
-        send(webhook_url, build_embed(analysis), opener=opener)
+        send(webhook_url, embed, opener=opener)
     except NotifyError as exc:
         print(f"Discord 보고 실패: {exc}", file=sys.stderr)
         return 0
-    print("Discord 로 실패 분석을 보냈습니다")
+    print(done)
     return 0
 
 
