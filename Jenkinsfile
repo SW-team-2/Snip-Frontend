@@ -15,7 +15,12 @@ pipeline {
     agent any
 
     // 브랜치 push 시 GitHub Webhook으로 실행 (Job: Pipeline script from SCM)
-    triggers { githubPush() }
+    // 웹훅이 끊겨도 dev 는 5분마다 GitHub 변경을 확인해 빌드 (백엔드 #148 과 같음). 운영 잡은 빈 값 → 폴링 없음
+    //   트리거는 이 Jenkinsfile 로 빌드가 한 번 돈 뒤 잡에 등록된다
+    triggers {
+        githubPush()
+        pollSCM(env.JOB_NAME == 'snip-frontend-dev' ? 'H/5 * * * *' : '')
+    }
 
     environment {
         DOCKERHUB_CREDENTIALS = 'dockerhub-credentials'
@@ -55,6 +60,22 @@ pipeline {
                     env.IMAGE_TAG             = "${t.name}-${env.BUILD_NUMBER}"
                     currentBuild.displayName = "#${env.BUILD_NUMBER} ${t.name} (${branch})"
                     echo "배포 대상: ${t.name} → 팀 서버 포트 ${t.port}, 컨테이너 ${t.container}"
+
+                    // 웹훅 대신 폴링(pollSCM)으로 시작한 빌드면 웹훅 점검을 알린다.
+                    // GitHub push 로 시작한 빌드도 SCM 변경 원인에 속할 수 있어 두 원인을 나눠 본다.
+                    // 알림 실패는 빌드에 영향 없음.
+                    def scmCauses  = currentBuild.getBuildCauses('hudson.triggers.SCMTrigger$SCMTriggerCause')
+                    def pushCauses = currentBuild.getBuildCauses('com.cloudbees.jenkins.GitHubPushCause')
+                    if (scmCauses && !pushCauses) {
+                        echo '웹훅 대신 폴링으로 시작한 빌드입니다. Discord 로 웹훅 점검을 알립니다.'
+                        try {
+                            withCredentials([string(credentialsId: 'discord-ci-webhook', variable: 'DISCORD_WEBHOOK_URL')]) {
+                                sh 'bash ci/run_poll_notify.sh || echo "폴링 시작 알림을 보내지 못했습니다 (빌드에는 영향 없음)"'
+                            }
+                        } catch (err) {
+                            echo "폴링 시작 알림 오류 (빌드에는 영향 없음): ${err}"
+                        }
+                    }
                 }
             }
         }
